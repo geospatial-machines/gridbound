@@ -1,0 +1,29 @@
+203 operations with a table
+
+GDA94 to GDA2020 (1)  [EPSG:8048]   EPSG:28355 to EPSG:7855
+    stated accuracy                    0.01 m
+    scope                              Transformation of GDA94 coordinates that have been derived through GNSS CORS.
+    reference                          GDA94 to GDA2020 (2)  [EPSG:8447], grid au_icsm_GDA94_GDA2020_conformal_and_distortion.tif
+    scope of the reference             Transformation of GDA94 coordinates when localised distortion needs to be taken into account, e.g. if GDA94 coordinates were derived from survey control monuments.
+    largest position difference        0.31 m (information, not a bound)
+    local rate, median and largest     0.2 and 183 ppm
+    tables                             full, block; 90,000 validation pairs
+
+Amersfoort to ETRS89 (8)  [EPSG:9281]   EPSG:28992 to EPSG:25831
+    stated accuracy                    0.25 m
+    scope                              Transformation of coordinates at 0.25m level of accuracy.
+    reference                          Amersfoort to ETRS89 (9)  [EPSG:9282], grid nl_nsgi_rdtrans2018.tif
+    scope of the reference             Horizontal component of official 3D RDNAPTRANS(TM)2018 transformation. Accuracy by definition exact.
+    largest position difference        0.24 m (information, not a bound)
+    local rate, median and largest     5.9 and 27 ppm
+    tables                             full, block; 90,000 validation pairs
+
+BD72 to ETRS89 (2)  [EPSG:15928]   EPSG:31370 to EPSG:3812
+    stated accuracy                    0.2 m
+    scope                              Transformation of coordinates at 0.2m level of accuracy.
+    reference                          BD72 to ETRS89 (3)  [EPSG:8369], grid be_ign_bd72lb72_etrs89lb08.tif
+    scope of the reference             Transformation of coordinates at 0.01m level of accuracy.
+    largest position difference        0.34 m (information, not a bound)
+    local rate, median and largest     10.0 and 102 ppm
+    tables                             full, block; 90,000 validation pairs
+

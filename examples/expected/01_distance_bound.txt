@@ -1,0 +1,9 @@
+length in the source system   100.0 m
+bound on the distance error   1.784 mm
+largest local rate on the way 17.84 ppm
+kind                          interval-checked
+relative to                   be_ign_bd72lb72_etrs89lb08.tif
+                              sha256 eb5cb1823e669711...
+table                         BE-15928-eb5cb182-2
+within 1 cm?                  True
+within 0.1 mm?                False

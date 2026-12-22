@@ -1,0 +1,63 @@
+{
+ "table": "A66z53-1595-3734a647-2",
+ "operation": "AGD66 to GDA94 (9)",
+ "checks": {
+  "1_block_constants": {
+   "points": 720,
+   "largest_value_over_bound": {
+    "M2_P": 0.9984073609431542,
+    "k1": 0.9808649882846046,
+    "k2": 0.9555446631391659,
+    "M1_Q": 0.9982234794878423,
+    "M2_Q": 0.9981291372044594,
+    "M3_Q": 0.9979012375656516,
+    "h_max": 0.9967374354065502,
+    "centre_h": 0.9209991521654811,
+    "centre_jac": 0.8213233519629811
+   }
+  },
+  "2_formulas_against_proj": {
+   "note": "largest relative difference between the derivatives of the formulas and differences of PROJ's results over 0.02 degrees",
+   "P_second": 7.795408684581064e-08,
+   "Q_second": 7.799632258738264e-08,
+   "Q_third": 2.4801983937685175e-05
+  },
+  "3_cells": {
+   "cells": 261,
+   "lattice": "17 x 17",
+   "cells_whole": 261,
+   "cells_shared_with_another_grid": 0,
+   "largest_value_over_bound": {
+    "D_second": 0.6462755389683019,
+    "p_second": 0.5938384559026036,
+    "grad_remainder_D": 0.22848243037051164,
+    "grad_remainder_p": 0.17886894204278272,
+    "rate": 0.9873253326219399
+   },
+   "cell_of_largest_rate_ratio": {
+    "grid": 10,
+    "cell": [
+     18,
+     72
+    ],
+    "local_rate_ppm": 63.470903504780026,
+    "table_rate_ppm": 64.28570341270063
+   },
+   "across_a_change_of_grid": {
+    "note": "information, no counter-example: the largest apparent rate over one lattice step that spans the line where PROJ changes grids, over the cell's rate; the proof makes no claim there and the table charges the jump (check 4 tests that charge)",
+    "largest_apparent_rate_over_table_rate": 0.0,
+    "cell": null
+   }
+  },
+  "4_pairs": {
+   "pairs": 19451,
+   "without_a_bound": 385,
+   "above": 0,
+   "largest_truth_over_bound": 0.9736377940624567,
+   "note": "truth = change of the vector between the points (coarse minus grid), which the bound covers"
+  }
+ },
+ "cells": 261,
+ "largest_of_all": 0.9984073609431542,
+ "broken": false
+}

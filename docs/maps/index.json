@@ -1,0 +1,794 @@
+[
+ {
+  "name": "1024-at-bev-AT-GIS-GRID-2021-09-28",
+  "operation": "MGI to ETRS89 (4)",
+  "operation_code": "EPSG:1024",
+  "grid": "at_bev_AT_GIS_GRID_2021_09_28.tif",
+  "regions": [
+   "AT"
+  ],
+  "margin": "interval-checked",
+  "png": "1024-at-bev-AT-GIS-GRID-2021-09-28.png",
+  "data": "1024-at-bev-AT-GIS-GRID-2021-09-28.json",
+  "median_rate_ppm": 28.43362861526312,
+  "largest_rate_ppm": 742.9519748215992
+ },
+ {
+  "name": "1173-ca-nrc-ntv2-0",
+  "operation": "NAD27 to WGS 84 (4)",
+  "operation_code": "EPSG:1173",
+  "grid": "ca_nrc_ntv2_0.tif",
+  "regions": [
+   "CA16",
+   "CA17"
+  ],
+  "margin": "estimated",
+  "png": "1173-ca-nrc-ntv2-0.png",
+  "data": "1173-ca-nrc-ntv2-0.json",
+  "median_rate_ppm": 22.336305267638433,
+  "largest_rate_ppm": 2525.712490556993
+ },
+ {
+  "name": "1173-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (4)",
+  "operation_code": "EPSG:1173",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US16",
+   "US17",
+   "US18",
+   "US19"
+  ],
+  "margin": "interval-checked",
+  "png": "1173-us-noaa-conus.png",
+  "data": "1173-us-noaa-conus.json",
+  "median_rate_ppm": 29.27411486994553,
+  "largest_rate_ppm": 183.49320022341286
+ },
+ {
+  "name": "1175-ca-nrc-SK27-98",
+  "operation": "NAD27 to WGS 84 (6)",
+  "operation_code": "EPSG:1175",
+  "grid": "ca_nrc_SK27-98.tif",
+  "regions": [
+   "SK27z12",
+   "SK27z13",
+   "SK27z14"
+  ],
+  "margin": "interval-checked",
+  "png": "1175-ca-nrc-SK27-98.png",
+  "data": "1175-ca-nrc-SK27-98.json",
+  "median_rate_ppm": 71.6226247464128,
+  "largest_rate_ppm": 2000.6008589313128
+ },
+ {
+  "name": "1175-ca-nrc-ntv2-0",
+  "operation": "NAD27 to WGS 84 (6)",
+  "operation_code": "EPSG:1175",
+  "grid": "ca_nrc_ntv2_0.tif",
+  "regions": [
+   "CA10",
+   "CA11",
+   "CA12",
+   "CA13",
+   "CA14",
+   "CA15",
+   "CA16"
+  ],
+  "margin": "estimated",
+  "png": "1175-ca-nrc-ntv2-0.png",
+  "data": "1175-ca-nrc-ntv2-0.json",
+  "median_rate_ppm": 76.54407195540689,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1175-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (6)",
+  "operation_code": "EPSG:1175",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US10",
+   "US11",
+   "US12",
+   "US13",
+   "US14",
+   "US15",
+   "US16"
+  ],
+  "margin": "interval-checked",
+  "png": "1175-us-noaa-conus.png",
+  "data": "1175-us-noaa-conus.json",
+  "median_rate_ppm": 24.48353127406203,
+  "largest_rate_ppm": 218.54333735728835
+ },
+ {
+  "name": "1176-ca-nrc-ntv2-0",
+  "operation": "NAD27 to WGS 84 (7)",
+  "operation_code": "EPSG:1176",
+  "grid": "ca_nrc_ntv2_0.tif",
+  "regions": [
+   "CA7",
+   "CA8"
+  ],
+  "margin": "interval-checked",
+  "png": "1176-ca-nrc-ntv2-0.png",
+  "data": "1176-ca-nrc-ntv2-0.json",
+  "median_rate_ppm": 74.38328279984074,
+  "largest_rate_ppm": 1255.20172901059
+ },
+ {
+  "name": "1176-us-noaa-alaska",
+  "operation": "NAD27 to WGS 84 (7)",
+  "operation_code": "EPSG:1176",
+  "grid": "us_noaa_alaska.tif",
+  "regions": [
+   "AK2",
+   "AK3",
+   "AK4",
+   "AK5",
+   "AK6",
+   "AK7",
+   "AK8"
+  ],
+  "margin": "interval-checked",
+  "png": "1176-us-noaa-alaska.png",
+  "data": "1176-us-noaa-alaska.json",
+  "median_rate_ppm": 45.299185544569134,
+  "largest_rate_ppm": 1780.527642338299
+ },
+ {
+  "name": "1179-ca-nrc-ntv2-0",
+  "operation": "NAD27 to WGS 84 (10)",
+  "operation_code": "EPSG:1179",
+  "grid": "ca_nrc_ntv2_0.tif",
+  "regions": [
+   "CA10"
+  ],
+  "margin": "interval-checked",
+  "png": "1179-ca-nrc-ntv2-0.png",
+  "data": "1179-ca-nrc-ntv2-0.json",
+  "median_rate_ppm": 72.23141635451044,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1181-ca-nrc-NA27SCRS",
+  "operation": "NAD27 to WGS 84 (12)",
+  "operation_code": "EPSG:1181",
+  "grid": "ca_nrc_NA27SCRS.tif",
+  "regions": [
+   "QC27z17",
+   "QC27z18",
+   "QC27z19",
+   "QC27z20",
+   "QC27z21"
+  ],
+  "margin": "interval-checked",
+  "png": "1181-ca-nrc-NA27SCRS.png",
+  "data": "1181-ca-nrc-NA27SCRS.json",
+  "median_rate_ppm": 35.158661954852306,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1181-ca-nrc-ntv2-0",
+  "operation": "NAD27 to WGS 84 (12)",
+  "operation_code": "EPSG:1181",
+  "grid": "ca_nrc_ntv2_0.tif",
+  "regions": [
+   "CA17",
+   "CA18",
+   "CA19",
+   "CA20",
+   "CA21",
+   "CA22"
+  ],
+  "margin": "estimated",
+  "png": "1181-ca-nrc-ntv2-0.png",
+  "data": "1181-ca-nrc-ntv2-0.json",
+  "median_rate_ppm": 21.775340501346506,
+  "largest_rate_ppm": 2247.8751250952237
+ },
+ {
+  "name": "1181-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (12)",
+  "operation_code": "EPSG:1181",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US17",
+   "US18",
+   "US19"
+  ],
+  "margin": "interval-checked",
+  "png": "1181-us-noaa-conus.png",
+  "data": "1181-us-noaa-conus.json",
+  "median_rate_ppm": 36.489081240619235,
+  "largest_rate_ppm": 183.49320022341286
+ },
+ {
+  "name": "1182-ca-nrc-NA27SCRS",
+  "operation": "NAD27 to WGS 84 (13)",
+  "operation_code": "EPSG:1182",
+  "grid": "ca_nrc_NA27SCRS.tif",
+  "regions": [
+   "QC27z17",
+   "QC27z18",
+   "QC27z19",
+   "QC27z20"
+  ],
+  "margin": "interval-checked",
+  "png": "1182-ca-nrc-NA27SCRS.png",
+  "data": "1182-ca-nrc-NA27SCRS.json",
+  "median_rate_ppm": 35.19084994884132,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1182-ca-nrc-SK27-98",
+  "operation": "NAD27 to WGS 84 (13)",
+  "operation_code": "EPSG:1182",
+  "grid": "ca_nrc_SK27-98.tif",
+  "regions": [
+   "SK27z12",
+   "SK27z13",
+   "SK27z14"
+  ],
+  "margin": "interval-checked",
+  "png": "1182-ca-nrc-SK27-98.png",
+  "data": "1182-ca-nrc-SK27-98.json",
+  "median_rate_ppm": 55.185034557583215,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1182-ca-nrc-ntv2-0",
+  "operation": "NAD27 to WGS 84 (13)",
+  "operation_code": "EPSG:1182",
+  "grid": "ca_nrc_ntv2_0.tif",
+  "regions": [
+   "CA10",
+   "CA11",
+   "CA12",
+   "CA13",
+   "CA14",
+   "CA15",
+   "CA16",
+   "CA17",
+   "CA18",
+   "CA19",
+   "CA20",
+   "CA8",
+   "CA9"
+  ],
+  "margin": "estimated",
+  "png": "1182-ca-nrc-ntv2-0.png",
+  "data": "1182-ca-nrc-ntv2-0.json",
+  "median_rate_ppm": 45.40628980747597,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1182-us-noaa-alaska",
+  "operation": "NAD27 to WGS 84 (13)",
+  "operation_code": "EPSG:1182",
+  "grid": "us_noaa_alaska.tif",
+  "regions": [
+   "AK8",
+   "AK9"
+  ],
+  "margin": "interval-checked",
+  "png": "1182-us-noaa-alaska.png",
+  "data": "1182-us-noaa-alaska.json",
+  "median_rate_ppm": 85.68067433480485,
+  "largest_rate_ppm": 494.10549593486724
+ },
+ {
+  "name": "1182-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (13)",
+  "operation_code": "EPSG:1182",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US15"
+  ],
+  "margin": "interval-checked",
+  "png": "1182-us-noaa-conus.png",
+  "data": "1182-us-noaa-conus.json",
+  "median_rate_ppm": 23.276544805632376,
+  "largest_rate_ppm": 25.305828244271197
+ },
+ {
+  "name": "1183-ca-nrc-ntv2-0",
+  "operation": "NAD27 to WGS 84 (14)",
+  "operation_code": "EPSG:1183",
+  "grid": "ca_nrc_ntv2_0.tif",
+  "regions": [
+   "CA7",
+   "CA8"
+  ],
+  "margin": "interval-checked",
+  "png": "1183-ca-nrc-ntv2-0.png",
+  "data": "1183-ca-nrc-ntv2-0.json",
+  "median_rate_ppm": 69.93478731953795,
+  "largest_rate_ppm": 994.2373356346952
+ },
+ {
+  "name": "1183-us-noaa-alaska",
+  "operation": "NAD27 to WGS 84 (14)",
+  "operation_code": "EPSG:1183",
+  "grid": "us_noaa_alaska.tif",
+  "regions": [
+   "AK7"
+  ],
+  "margin": "interval-checked",
+  "png": "1183-us-noaa-alaska.png",
+  "data": "1183-us-noaa-alaska.json",
+  "median_rate_ppm": 96.66192887188085,
+  "largest_rate_ppm": 183.49320022341286
+ },
+ {
+  "name": "1188-ca-nrc-ABCSRSV4",
+  "operation": "NAD83 to WGS 84 (1)",
+  "operation_code": "EPSG:1188",
+  "grid": "ca_nrc_ABCSRSV4.tif",
+  "regions": [
+   "AB83z11",
+   "AB83z12"
+  ],
+  "margin": "estimated",
+  "png": "1188-ca-nrc-ABCSRSV4.png",
+  "data": "1188-ca-nrc-ABCSRSV4.json",
+  "median_rate_ppm": 5.993643896173491,
+  "largest_rate_ppm": 555.1769352324169
+ },
+ {
+  "name": "1188-ca-nrc-SK83-98",
+  "operation": "NAD83 to WGS 84 (1)",
+  "operation_code": "EPSG:1188",
+  "grid": "ca_nrc_SK83-98.tif",
+  "regions": [
+   "SK83z12",
+   "SK83z13",
+   "SK83z14"
+  ],
+  "margin": "estimated",
+  "png": "1188-ca-nrc-SK83-98.png",
+  "data": "1188-ca-nrc-SK83-98.json",
+  "median_rate_ppm": 8.37577942336393,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1249-us-noaa-alaska",
+  "operation": "NAD27 to WGS 84 (21)",
+  "operation_code": "EPSG:1249",
+  "grid": "us_noaa_alaska.tif",
+  "regions": [
+   "AK1",
+   "AK2",
+   "AK3"
+  ],
+  "margin": "interval-checked",
+  "png": "1249-us-noaa-alaska.png",
+  "data": "1249-us-noaa-alaska.json",
+  "median_rate_ppm": 113.2148801852596,
+  "largest_rate_ppm": 348.32487744845827
+ },
+ {
+  "name": "1250-us-noaa-alaska",
+  "operation": "NAD27 to WGS 84 (22)",
+  "operation_code": "EPSG:1250",
+  "grid": "us_noaa_alaska.tif",
+  "regions": [
+   "AK59",
+   "AK60"
+  ],
+  "margin": "interval-checked",
+  "png": "1250-us-noaa-alaska.png",
+  "data": "1250-us-noaa-alaska.json",
+  "median_rate_ppm": 70.42323176485854,
+  "largest_rate_ppm": 245.55529385464922
+ },
+ {
+  "name": "1280-au-icsm-National-84-02-07-01",
+  "operation": "AGD84 to GDA94 (2)",
+  "operation_code": "EPSG:1280",
+  "grid": "au_icsm_National_84_02_07_01.tif",
+  "regions": [
+   "A84z49",
+   "A84z50",
+   "A84z51",
+   "A84z52",
+   "A84z53",
+   "A84z54",
+   "A84z55",
+   "A84z56"
+  ],
+  "margin": "interval-checked",
+  "png": "1280-au-icsm-National-84-02-07-01.png",
+  "data": "1280-au-icsm-National-84-02-07-01.json",
+  "median_rate_ppm": 11.696438761631054,
+  "largest_rate_ppm": 2677.2552399904134
+ },
+ {
+  "name": "1314-uk-os-OSTN15-NTv2-OSGBtoETRS",
+  "operation": "OSGB36 to WGS 84 (6)",
+  "operation_code": "EPSG:1314",
+  "grid": "uk_os_OSTN15_NTv2_OSGBtoETRS.tif",
+  "regions": [
+   "GB"
+  ],
+  "margin": "interval-checked",
+  "png": "1314-uk-os-OSTN15-NTv2-OSGBtoETRS.png",
+  "data": "1314-uk-os-OSTN15-NTv2-OSGBtoETRS.json",
+  "median_rate_ppm": 20.04458619527694,
+  "largest_rate_ppm": 231.65593759872567
+ },
+ {
+  "name": "1460-au-icsm-A66-National-13-09-01",
+  "operation": "AGD66 to GDA94 (4)",
+  "operation_code": "EPSG:1460",
+  "grid": "au_icsm_A66_National_13_09_01.tif",
+  "regions": [
+   "A66z54",
+   "A66z55",
+   "A66z56"
+  ],
+  "margin": "interval-checked",
+  "png": "1460-au-icsm-A66-National-13-09-01.png",
+  "data": "1460-au-icsm-A66-National-13-09-01.json",
+  "median_rate_ppm": 7.142264824351031,
+  "largest_rate_ppm": 369.2243700953658
+ },
+ {
+  "name": "15824-us-noaa-hawaii",
+  "operation": "Old Hawaiian to WGS 84 (3)",
+  "operation_code": "EPSG:15824",
+  "grid": "us_noaa_hawaii.tif",
+  "regions": [
+   "HI4",
+   "HI5"
+  ],
+  "margin": "interval-checked",
+  "png": "15824-us-noaa-hawaii.png",
+  "data": "15824-us-noaa-hawaii.json",
+  "median_rate_ppm": 52.44535011682354,
+  "largest_rate_ppm": 1780.527642338299
+ },
+ {
+  "name": "15826-us-noaa-hawaii",
+  "operation": "Old Hawaiian to WGS 84 (5)",
+  "operation_code": "EPSG:15826",
+  "grid": "us_noaa_hawaii.tif",
+  "regions": [
+   "HI4"
+  ],
+  "margin": "interval-checked",
+  "png": "15826-us-noaa-hawaii.png",
+  "data": "15826-us-noaa-hawaii.json",
+  "median_rate_ppm": 391.3778323010878,
+  "largest_rate_ppm": 1679.743058809716
+ },
+ {
+  "name": "15828-us-noaa-hawaii",
+  "operation": "Old Hawaiian to WGS 84 (7)",
+  "operation_code": "EPSG:15828",
+  "grid": "us_noaa_hawaii.tif",
+  "regions": [
+   "HI4"
+  ],
+  "margin": "interval-checked",
+  "png": "15828-us-noaa-hawaii.png",
+  "data": "15828-us-noaa-hawaii.json",
+  "median_rate_ppm": 31.948025112109644,
+  "largest_rate_ppm": 661.2246126927723
+ },
+ {
+  "name": "15852-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (80)",
+  "operation_code": "EPSG:15852",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US16",
+   "US17"
+  ],
+  "margin": "interval-checked",
+  "png": "15852-us-noaa-conus.png",
+  "data": "15852-us-noaa-conus.json",
+  "median_rate_ppm": 20.098760752561468,
+  "largest_rate_ppm": 48.03801727358392
+ },
+ {
+  "name": "15853-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (81)",
+  "operation_code": "EPSG:15853",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US15",
+   "US16"
+  ],
+  "margin": "interval-checked",
+  "png": "15853-us-noaa-conus.png",
+  "data": "15853-us-noaa-conus.json",
+  "median_rate_ppm": 17.93671820818956,
+  "largest_rate_ppm": 64.28570341270063
+ },
+ {
+  "name": "15854-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (82)",
+  "operation_code": "EPSG:15854",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US14",
+   "US15"
+  ],
+  "margin": "interval-checked",
+  "png": "15854-us-noaa-conus.png",
+  "data": "15854-us-noaa-conus.json",
+  "median_rate_ppm": 21.58248311896339,
+  "largest_rate_ppm": 45.318884220362186
+ },
+ {
+  "name": "15868-de-geosn-NTv2-SN",
+  "operation": "RD/83 to ETRS89 (1)",
+  "operation_code": "EPSG:15868",
+  "grid": "de_geosn_NTv2_SN.tif",
+  "regions": [
+   "SN4",
+   "SN5"
+  ],
+  "margin": "interval-checked",
+  "png": "15868-de-geosn-NTv2-SN.png",
+  "data": "15868-de-geosn-NTv2-SN.json",
+  "median_rate_ppm": 18.496635932436238,
+  "largest_rate_ppm": 2120.6369104671917
+ },
+ {
+  "name": "15928-be-ign-bd72lb72-etrs89lb08",
+  "operation": "BD72 to ETRS89 (2)",
+  "operation_code": "EPSG:15928",
+  "grid": "be_ign_bd72lb72_etrs89lb08.tif",
+  "regions": [
+   "BE"
+  ],
+  "margin": "interval-checked",
+  "png": "15928-be-ign-bd72lb72-etrs89lb08.png",
+  "data": "15928-be-ign-bd72lb72-etrs89lb08.json",
+  "median_rate_ppm": 9.961545244631111,
+  "largest_rate_ppm": 102.4616446041937
+ },
+ {
+  "name": "1594-au-icsm-A66-National-13-09-01",
+  "operation": "AGD66 to GDA94 (8)",
+  "operation_code": "EPSG:1594",
+  "grid": "au_icsm_A66_National_13_09_01.tif",
+  "regions": [
+   "A66z54",
+   "A66z55"
+  ],
+  "margin": "interval-checked",
+  "png": "1594-au-icsm-A66-National-13-09-01.png",
+  "data": "1594-au-icsm-A66-National-13-09-01.json",
+  "median_rate_ppm": 21.279843207935215,
+  "largest_rate_ppm": 260.2886114859282
+ },
+ {
+  "name": "1595-au-icsm-A66-National-13-09-01",
+  "operation": "AGD66 to GDA94 (9)",
+  "operation_code": "EPSG:1595",
+  "grid": "au_icsm_A66_National_13_09_01.tif",
+  "regions": [
+   "A66z52",
+   "A66z53"
+  ],
+  "margin": "interval-checked",
+  "png": "1595-au-icsm-A66-National-13-09-01.png",
+  "data": "1595-au-icsm-A66-National-13-09-01.json",
+  "median_rate_ppm": 14.690983072269992,
+  "largest_rate_ppm": 163.30829496565758
+ },
+ {
+  "name": "15978-us-noaa-conus",
+  "operation": "NAD27 to WGS 84 (88)",
+  "operation_code": "EPSG:15978",
+  "grid": "us_noaa_conus.tif",
+  "regions": [
+   "US17"
+  ],
+  "margin": "interval-checked",
+  "png": "15978-us-noaa-conus.png",
+  "data": "15978-us-noaa-conus.json",
+  "median_rate_ppm": 8.011340360330447,
+  "largest_rate_ppm": 9.961545244631111
+ },
+ {
+  "name": "15979-au-icsm-A66-National-13-09-01",
+  "operation": "AGD66 to GDA94 (12)",
+  "operation_code": "EPSG:15979",
+  "grid": "au_icsm_A66_National_13_09_01.tif",
+  "regions": [
+   "A66z49",
+   "A66z50",
+   "A66z51",
+   "A66z52",
+   "A66z53",
+   "A66z54",
+   "A66z55",
+   "A66z56"
+  ],
+  "margin": "interval-checked",
+  "png": "15979-au-icsm-A66-National-13-09-01.png",
+  "data": "15979-au-icsm-A66-National-13-09-01.json",
+  "median_rate_ppm": 9.427450652252448,
+  "largest_rate_ppm": 494.10549593486724
+ },
+ {
+  "name": "1619-at-bev-AT-GIS-GRID-2021-09-28",
+  "operation": "MGI to ETRS89 (1)",
+  "operation_code": "EPSG:1619",
+  "grid": "at_bev_AT_GIS_GRID_2021_09_28.tif",
+  "regions": [
+   "AT"
+  ],
+  "margin": "interval-checked",
+  "png": "1619-at-bev-AT-GIS-GRID-2021-09-28.png",
+  "data": "1619-at-bev-AT-GIS-GRID-2021-09-28.json",
+  "median_rate_ppm": 31.948025112109644,
+  "largest_rate_ppm": 742.9519748215992
+ },
+ {
+  "name": "1632-es-ign-SPED2ETV2",
+  "operation": "ED50 to ETRS89 (7)",
+  "operation_code": "EPSG:1632",
+  "grid": "es_ign_SPED2ETV2.tif",
+  "regions": [
+   "ES"
+  ],
+  "margin": "interval-checked",
+  "png": "1632-es-ign-SPED2ETV2.png",
+  "data": "1632-es-ign-SPED2ETV2.json",
+  "median_rate_ppm": 15.877189707507164,
+  "largest_rate_ppm": 245.55529385464922
+ },
+ {
+  "name": "1634-es-ign-SPED2ETV2",
+  "operation": "ED50 to ETRS89 (8)",
+  "operation_code": "EPSG:1634",
+  "grid": "es_ign_SPED2ETV2.tif",
+  "regions": [
+   "ES"
+  ],
+  "margin": "interval-checked",
+  "png": "1634-es-ign-SPED2ETV2.png",
+  "data": "1634-es-ign-SPED2ETV2.json",
+  "median_rate_ppm": 18.909986976676354,
+  "largest_rate_ppm": 102.4616446041937
+ },
+ {
+  "name": "1646-ch-swisstopo-CHENyx06-ETRS",
+  "operation": "CH1903 to ETRS89 (1)",
+  "operation_code": "EPSG:1646",
+  "grid": "ch_swisstopo_CHENyx06_ETRS.tif",
+  "regions": [
+   "CH"
+  ],
+  "margin": "interval-checked",
+  "png": "1646-ch-swisstopo-CHENyx06-ETRS.png",
+  "data": "1646-ch-swisstopo-CHENyx06-ETRS.json",
+  "median_rate_ppm": 26.82417793892747,
+  "largest_rate_ppm": 700.8980894543387
+ },
+ {
+  "name": "1701-nz-linz-nzgd2kgrid0005",
+  "operation": "NZGD49 to NZGD2000 (2)",
+  "operation_code": "EPSG:1701",
+  "grid": "nz_linz_nzgd2kgrid0005.tif",
+  "regions": [
+   "NZ"
+  ],
+  "margin": "interval-checked",
+  "png": "1701-nz-linz-nzgd2kgrid0005.png",
+  "data": "1701-nz-linz-nzgd2kgrid0005.json",
+  "median_rate_ppm": 15.877189707507164,
+  "largest_rate_ppm": 115.12590387727204
+ },
+ {
+  "name": "1756-5038-pt-dgt-DLx-ETRS89-geo",
+  "operation": "Lisbon (Lisbon) to Lisbon (1) + Lisbon to ETRS89 (3)",
+  "operation_code": "EPSG:1756+EPSG:5038",
+  "grid": "pt_dgt_DLx_ETRS89_geo.tif",
+  "regions": [
+   "PTL"
+  ],
+  "margin": "interval-checked",
+  "png": "1756-5038-pt-dgt-DLx-ETRS89-geo.png",
+  "data": "1756-5038-pt-dgt-DLx-ETRS89-geo.json",
+  "median_rate_ppm": 33.86490661883623,
+  "largest_rate_ppm": 231.65593759872567
+ },
+ {
+  "name": "1763-1651-fr-ign-ntf-r93",
+  "operation": "NTF (Paris) to NTF (1) + NTF to ETRS89 (1)",
+  "operation_code": "EPSG:1763+EPSG:1651",
+  "grid": "fr_ign_ntf_r93.tif",
+  "regions": [
+   "FR"
+  ],
+  "margin": "interval-checked",
+  "png": "1763-1651-fr-ign-ntf-r93.png",
+  "data": "1763-1651-fr-ign-ntf-r93.json",
+  "median_rate_ppm": 14.130642317112104,
+  "largest_rate_ppm": 64.28570341270063
+ },
+ {
+  "name": "1893-us-noaa-prvi",
+  "operation": "Puerto Rico to WGS 84 (3)",
+  "operation_code": "EPSG:1893",
+  "grid": "us_noaa_prvi.tif",
+  "regions": [
+   "PR19",
+   "PR20"
+  ],
+  "margin": "interval-checked",
+  "png": "1893-us-noaa-prvi.png",
+  "data": "1893-us-noaa-prvi.json",
+  "median_rate_ppm": 11.864359771079569,
+  "largest_rate_ppm": 45.318884220362186
+ },
+ {
+  "name": "5037-pt-dgt-D73-ETRS89-geo",
+  "operation": "Datum 73 to ETRS89 (5)",
+  "operation_code": "EPSG:5037",
+  "grid": "pt_dgt_D73_ETRS89_geo.tif",
+  "regions": [
+   "PT73"
+  ],
+  "margin": "interval-checked",
+  "png": "5037-pt-dgt-D73-ETRS89-geo.png",
+  "data": "5037-pt-dgt-D73-ETRS89-geo.json",
+  "median_rate_ppm": 13.330794638785004,
+  "largest_rate_ppm": 122.03345810990838
+ },
+ {
+  "name": "5827-au-icsm-A66-National-13-09-01",
+  "operation": "AGD66 to GDA94 (19)",
+  "operation_code": "EPSG:5827",
+  "grid": "au_icsm_A66_National_13_09_01.tif",
+  "regions": [
+   "A66z55"
+  ],
+  "margin": "interval-checked",
+  "png": "5827-au-icsm-A66-National-13-09-01.png",
+  "data": "5827-au-icsm-A66-National-13-09-01.json",
+  "median_rate_ppm": 7.890476864331138,
+  "largest_rate_ppm": 35.8968010159664
+ },
+ {
+  "name": "8048-au-icsm-GDA94-GDA2020-conformal-and-distortion",
+  "operation": "GDA94 to GDA2020 (1)",
+  "operation_code": "EPSG:8048",
+  "grid": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+  "regions": [
+   "AU49",
+   "AU50",
+   "AU51",
+   "AU52",
+   "AU53",
+   "AU54",
+   "AU55",
+   "AU56"
+  ],
+  "margin": "interval-checked",
+  "png": "8048-au-icsm-GDA94-GDA2020-conformal-and-distortion.png",
+  "data": "8048-au-icsm-GDA94-GDA2020-conformal-and-distortion.json",
+  "median_rate_ppm": 1.04162615164568,
+  "largest_rate_ppm": 2000.6008589313128
+ },
+ {
+  "name": "9281-nl-nsgi-rdtrans2018",
+  "operation": "Amersfoort to ETRS89 (8)",
+  "operation_code": "EPSG:9281",
+  "grid": "nl_nsgi_rdtrans2018.tif",
+  "regions": [
+   "NL"
+  ],
+  "margin": "interval-checked",
+  "png": "9281-nl-nsgi-rdtrans2018.png",
+  "data": "9281-nl-nsgi-rdtrans2018.json",
+  "median_rate_ppm": 5.896223324681982,
+  "largest_rate_ppm": 26.82417793892747
+ }
+]

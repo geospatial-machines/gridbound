@@ -1,0 +1,78 @@
+# The test suite on a clean machine, for each Python version the package supports.
+#
+# The tests that compare with PROJ need the grid files and are skipped without them. So the grids are fetched
+# once from PROJ's server, checked by their hashes and cached, and the run fails if more tests are skipped than
+# MOST_SKIPPED: a grid that is missing must not pass for a test that passed.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:                     # publish.yml runs this file before it builds anything
+
+permissions:
+  contents: read
+
+env:
+  MOST_SKIPPED: 1                    # one table has no block variant to test (AGD66, zone 52)
+
+jobs:
+  grids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1            # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0        # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9               # v6.1.0
+        with:
+          path: ~/gridbound-data
+          key: grids-${{ hashFiles('src/gridbound/specs.json', 'tools/fetch_grids.py') }}
+      - run: python -m pip install .
+      - name: The grids from PROJ's server, each checked by its hash
+        run: python tools/fetch_grids.py ~/gridbound-data
+
+  tests:
+    needs: grids
+    runs-on: ubuntu-latest
+    timeout-minutes: 60              # seen on Linux: 14 minutes, with three suites side by side on one machine; here each has its own
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1            # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0        # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: python -m pip install ".[test,mcp]"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9       # v6.1.0
+        with:
+          path: ~/gridbound-data
+          key: grids-${{ hashFiles('src/gridbound/specs.json', 'tools/fetch_grids.py') }}
+          fail-on-cache-miss: true
+      - name: The cached grids, each checked by its hash again
+        run: python tools/fetch_grids.py ~/gridbound-data
+      - name: Tests
+        run: |
+          export GRIDBOUND_GRID_DIR="$HOME/gridbound-data/proj"
+          export GRIDBOUND_NATURAL_EARTH="$HOME/gridbound-data/naturalearth/ne_10m_admin_0_map_units.zip"
+          python -m pytest -rs --junitxml=report.xml
+      - name: No more tests skipped than expected
+        run: |
+          python - <<'EOF'
+          import os, sys, xml.etree.ElementTree as ET
+          suites = list(ET.parse("report.xml").getroot().iter("testsuite"))
+          tests, skipped = (sum(int(s.get(k)) for s in suites) for k in ("tests", "skipped"))
+          most = int(os.environ["MOST_SKIPPED"])
+          print(f"{tests - skipped} tests ran, {skipped} skipped, at most {most} expected")
+          sys.exit(1 if skipped > most or tests == skipped else 0)
+          EOF

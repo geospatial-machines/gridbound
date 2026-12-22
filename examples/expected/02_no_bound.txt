@@ -1,0 +1,16 @@
+a pair of systems without a table: bound_m=None, within(0.01)=None
+    reason: no table for this pair of systems
+an operation without a table: bound_m=None, within(0.01)=None
+    reason: no table for this operation between these systems
+Baden-Württemberg, where only the block table ships: bound_m=None, within(0.01)=None
+    reason: only the block table of this operation is installed: ask for table="block", or build the full table locally (docs/LOCAL-BUILD.md)
+the same question to the block table (a bound): bound_m=0.12696064548509156, within(0.01)=False
+    reason: None
+Germany outside the state grids that ship (near Hanover): bound_m=None, within(0.01)=None
+    reason: a point lies outside the table
+a point in the North Sea: bound_m=None, within(0.01)=None
+    reason: a point lies outside the validated area
+a point far outside the table: bound_m=None, within(0.01)=None
+    reason: a point lies outside the table
+a coordinate that is not a number: bound_m=None, within(0.01)=None
+    reason: a coordinate is not finite

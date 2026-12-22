@@ -1,0 +1,4 @@
+Bern, 200 m: full table 4.77 mm, block table 10.80 mm (2.3 times looser)
+    CH-1646-2b12094e-2 / CH-1646-2b12094e-2-block
+Zurich to Winterthur, 20 km: full table 324.29 mm, block table 1047.70 mm (3.2 times looser)
+    CH-1646-2b12094e-2 / CH-1646-2b12094e-2-block

@@ -1,0 +1,11 @@
+build/
+__pycache__/
+.DS_Store
+*.egg-info/
+.pytest_cache/
+.venv/
+gridbound-rebuild/
+
+# built and validated by the rebuild, not part of the package (docs/TABLES.md, docs/LICENSING.md)
+tables-local/
+tables-pending/

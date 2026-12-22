@@ -1,0 +1,2602 @@
+{
+ "format": 3,
+ "natural_earth": {
+  "admin0": {
+   "name": "ne_10m_admin_0_map_units.zip",
+   "url": "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_map_units.zip",
+   "sha256": "45bebe2aaf8bf42b9daf4428594925bcb11eabd32fe9dc6e0acf681438053eb5",
+   "licence": "Public domain (Natural Earth)"
+  },
+  "admin1": {
+   "name": "ne_10m_admin_1_states_provinces.zip",
+   "url": "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip",
+   "sha256": "efc59726337323058f9446210adc96673179cd344e053666ee3d28cb58ba2b05",
+   "licence": "Public domain (Natural Earth)"
+  }
+ },
+ "regions": [
+  {
+   "key": "BE",
+   "name": "Belgium",
+   "source_crs": "EPSG:31370",
+   "target_crs": "EPSG:3812",
+   "grid": {
+    "name": "be_ign_bd72lb72_etrs89lb08.tif",
+    "sha256": "eb5cb1823e66971189dfd20c65f3a2c507d600403772e9cc01c04f88d7e68cfa",
+    "url": "https://cdn.proj.org/be_ign_bd72lb72_etrs89lb08.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BEL"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "NGI/IGN Belgium. (c)2014-2016 Grid created by Nicolas SIMON.",
+   "since": "0.1"
+  },
+  {
+   "key": "NL",
+   "name": "Netherlands",
+   "source_crs": "EPSG:28992",
+   "target_crs": "EPSG:25831",
+   "grid": {
+    "name": "nl_nsgi_rdtrans2018.tif",
+    "sha256": "7653831191b424e715a906468962fc60071cfb71a3186b2a58f098bab8bf41de",
+    "url": "https://cdn.proj.org/nl_nsgi_rdtrans2018.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "NLD"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "NSGI, Nederlandse Samenwerking Geodetische Infrastructuur.",
+   "since": "0.1"
+  },
+  {
+   "key": "GB",
+   "name": "Great Britain",
+   "source_crs": "EPSG:27700",
+   "target_crs": "EPSG:32630",
+   "grid": {
+    "name": "uk_os_OSTN15_NTv2_OSGBtoETRS.tif",
+    "sha256": "5d6ed64d2119952c4c559fa1fccbc594b6520fc3ec3ef2fc10be13202c4384fa",
+    "url": "https://cdn.proj.org/uk_os_OSTN15_NTv2_OSGBtoETRS.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "GEOUNIT",
+    "values": [
+     "England",
+     "Scotland",
+     "Wales"
+    ]
+   },
+   "licence": "The 2-Clause BSD License",
+   "attribution": "Ordnance Survey. OSTN15.",
+   "since": "0.1"
+  },
+  {
+   "key": "FR",
+   "name": "France",
+   "source_crs": "EPSG:27572",
+   "target_crs": "EPSG:25831",
+   "grid": {
+    "name": "fr_ign_ntf_r93.tif",
+    "sha256": "0aa738b3e00fd2d64f8e3cd0e76034d4792374624fa0e133922433c9491bbf2a",
+    "url": "https://cdn.proj.org/fr_ign_ntf_r93.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "FRA"
+    ]
+   },
+   "licence": "Licence Ouverte / Open Licence (Etalab) 2.0",
+   "attribution": "IGN France.",
+   "since": "0.1"
+  },
+  {
+   "key": "CH",
+   "name": "Switzerland",
+   "source_crs": "EPSG:21781",
+   "target_crs": "EPSG:25832",
+   "grid": {
+    "name": "ch_swisstopo_CHENyx06_ETRS.tif",
+    "sha256": "2b12094e8c043645d85ae5f08a475bdd342249a1ff3c15e38fef0090cd4c4723",
+    "url": "https://cdn.proj.org/ch_swisstopo_CHENyx06_ETRS.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CHE",
+     "LIE"
+    ]
+   },
+   "licence": "Creative Commons CC0 1.0 Universal",
+   "attribution": "(c) 2007 swisstopo.",
+   "since": "0.1"
+  },
+  {
+   "key": "ES",
+   "name": "Spain, UTM zone 30",
+   "source_crs": "EPSG:23030",
+   "target_crs": "EPSG:25830",
+   "grid": {
+    "name": "es_ign_SPED2ETV2.tif",
+    "sha256": "61896f5d74bdc7c1d5850839ae743b08e19f9a627e8febb4ac93353ded835961",
+    "url": "https://cdn.proj.org/es_ign_SPED2ETV2.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "ESP"
+    ]
+   },
+   "licence": "CC-BY 4.0 (derived from original IGN data, www.ign.es)",
+   "attribution": "Instituto Geografico Nacional, Spain.",
+   "since": "0.1"
+  },
+  {
+   "key": "NZ",
+   "name": "New Zealand",
+   "source_crs": "EPSG:27200",
+   "target_crs": "EPSG:2193",
+   "grid": {
+    "name": "nz_linz_nzgd2kgrid0005.tif",
+    "sha256": "d4d9649bfbc55bbbeb7636fa26f300045123d97a3ab01dec3bf2982eae86cbb2",
+    "url": "https://cdn.proj.org/nz_linz_nzgd2kgrid0005.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "NZL"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0 International",
+   "attribution": "Land Information New Zealand (LINZ).",
+   "since": "0.1"
+  },
+  {
+   "key": "AT",
+   "name": "Austria",
+   "source_crs": "EPSG:31287",
+   "target_crs": "EPSG:3416",
+   "grid": {
+    "name": "at_bev_AT_GIS_GRID_2021_09_28.tif",
+    "sha256": "c5862ce7ad4c16b1c234838d3dd4945bc641057d4238b02cb71a2077811ad30f",
+    "url": "https://cdn.proj.org/at_bev_AT_GIS_GRID_2021_09_28.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUT"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "BEV, Bundesamt fuer Eich- und Vermessungswesen, Austria.",
+   "since": "0.1"
+  },
+  {
+   "key": "PT73",
+   "name": "Portugal, Datum 73",
+   "source_crs": "EPSG:27493",
+   "target_crs": "EPSG:3763",
+   "grid": {
+    "name": "pt_dgt_D73_ETRS89_geo.tif",
+    "sha256": "802c7f4702e2fcf68b8720028182513efdd2af3d5154487ac2e225c188e02e07",
+    "url": "https://cdn.proj.org/pt_dgt_D73_ETRS89_geo.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "PRT"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "(c)2019 Directorate-General for the Territorial Development, Portugal.",
+   "since": "0.1"
+  },
+  {
+   "key": "PTL",
+   "name": "Portugal, Lisbon datum",
+   "source_crs": "EPSG:20791",
+   "target_crs": "EPSG:3763",
+   "grid": {
+    "name": "pt_dgt_DLx_ETRS89_geo.tif",
+    "sha256": "a2581158f257b86712d884d003a3d55f013f5fed07a2afc9865a35b08e462d9a",
+    "url": "https://cdn.proj.org/pt_dgt_DLx_ETRS89_geo.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "PRT"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "(c)2019 Directorate-General for the Territorial Development, Portugal.",
+   "since": "0.1"
+  },
+  {
+   "key": "HI4",
+   "name": "Hawaii, UTM zone 4",
+   "source_crs": "ESRI:102114",
+   "target_crs": "EPSG:32604",
+   "grid": {
+    "name": "us_noaa_hawaii.tif",
+    "sha256": "9b6ea84f0d1e8cbf619aec5eb361bb735b95bf42c5f5085c3342d2e53d2bbfe6",
+    "url": "https://cdn.proj.org/us_noaa_hawaii.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "HI5",
+   "name": "Hawaii, UTM zone 5",
+   "source_crs": "ESRI:102115",
+   "target_crs": "EPSG:32605",
+   "grid": {
+    "name": "us_noaa_hawaii.tif",
+    "sha256": "9b6ea84f0d1e8cbf619aec5eb361bb735b95bf42c5f5085c3342d2e53d2bbfe6",
+    "url": "https://cdn.proj.org/us_noaa_hawaii.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "PR19",
+   "name": "Puerto Rico, to UTM zone 19",
+   "source_crs": "ESRI:103991",
+   "target_crs": "EPSG:32619",
+   "grid": {
+    "name": "us_noaa_prvi.tif",
+    "sha256": "b2d96872b2600324eb1df8edd2af61cac747f4732e10bbde0152bb0857a657e2",
+    "url": "https://cdn.proj.org/us_noaa_prvi.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "PRI"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "PR20",
+   "name": "Puerto Rico, to UTM zone 20",
+   "source_crs": "ESRI:103991",
+   "target_crs": "EPSG:32620",
+   "grid": {
+    "name": "us_noaa_prvi.tif",
+    "sha256": "b2d96872b2600324eb1df8edd2af61cac747f4732e10bbde0152bb0857a657e2",
+    "url": "https://cdn.proj.org/us_noaa_prvi.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "PRI"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US10",
+   "name": "USA, NAD27 conterminous, UTM zone 10",
+   "source_crs": "EPSG:26710",
+   "target_crs": "EPSG:32610",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US11",
+   "name": "USA, NAD27 conterminous, UTM zone 11",
+   "source_crs": "EPSG:26711",
+   "target_crs": "EPSG:32611",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US12",
+   "name": "USA, NAD27 conterminous, UTM zone 12",
+   "source_crs": "EPSG:26712",
+   "target_crs": "EPSG:32612",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US13",
+   "name": "USA, NAD27 conterminous, UTM zone 13",
+   "source_crs": "EPSG:26713",
+   "target_crs": "EPSG:32613",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US14",
+   "name": "USA, NAD27 conterminous, UTM zone 14",
+   "source_crs": "EPSG:26714",
+   "target_crs": "EPSG:32614",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US15",
+   "name": "USA, NAD27 conterminous, UTM zone 15",
+   "source_crs": "EPSG:26715",
+   "target_crs": "EPSG:32615",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US16",
+   "name": "USA, NAD27 conterminous, UTM zone 16",
+   "source_crs": "EPSG:26716",
+   "target_crs": "EPSG:32616",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US17",
+   "name": "USA, NAD27 conterminous, UTM zone 17",
+   "source_crs": "EPSG:26717",
+   "target_crs": "EPSG:32617",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US18",
+   "name": "USA, NAD27 conterminous, UTM zone 18",
+   "source_crs": "EPSG:26718",
+   "target_crs": "EPSG:32618",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "US19",
+   "name": "USA, NAD27 conterminous, UTM zone 19",
+   "source_crs": "EPSG:26719",
+   "target_crs": "EPSG:32619",
+   "grid": {
+    "name": "us_noaa_conus.tif",
+    "sha256": "44611d823c48e5347500ee6afe40ff33d2b88cf817bf59f705ed4a4c3bd687d7",
+    "url": "https://cdn.proj.org/us_noaa_conus.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU49",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 49",
+   "source_crs": "EPSG:28349",
+   "target_crs": "EPSG:7849",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU50",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 50",
+   "source_crs": "EPSG:28350",
+   "target_crs": "EPSG:7850",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU51",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 51",
+   "source_crs": "EPSG:28351",
+   "target_crs": "EPSG:7851",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU52",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 52",
+   "source_crs": "EPSG:28352",
+   "target_crs": "EPSG:7852",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU53",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 53",
+   "source_crs": "EPSG:28353",
+   "target_crs": "EPSG:7853",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU54",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 54",
+   "source_crs": "EPSG:28354",
+   "target_crs": "EPSG:7854",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU55",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 55",
+   "source_crs": "EPSG:28355",
+   "target_crs": "EPSG:7855",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "AU56",
+   "name": "Australia, GDA94 to GDA2020 with distortion, MGA zone 56",
+   "source_crs": "EPSG:28356",
+   "target_crs": "EPSG:7856",
+   "grid": {
+    "name": "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+    "sha256": "89bb9e5c55a714c8925ddc134bf4c191be8df2607b229a05efb778f5f6166ee0",
+    "url": "https://cdn.proj.org/au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.1"
+  },
+  {
+   "key": "SN4",
+   "name": "Germany, Saxony, Gauss-Kruger zone 4",
+   "source_crs": "EPSG:3398",
+   "target_crs": "EPSG:25833",
+   "grid": {
+    "name": "de_geosn_NTv2_SN.tif",
+    "sha256": "211caa07476e351146117beb9281184b97caeae58ff9724517b4630ac03f7028",
+    "url": "https://cdn.proj.org/de_geosn_NTv2_SN.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "DE-SN"
+    ]
+   },
+   "licence": "Data licence Germany - attribution - version 2.0 (dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0)",
+   "attribution": "Derived from work by GeoSN, Staatsbetrieb Geobasisinformation und Vermessung Sachsen. Source: NTv2_SN, as de_geosn_NTv2_SN.tif at https://cdn.proj.org/de_geosn_NTv2_SN.tif. The data were changed: a table holds rates computed from the grid, not the grid.",
+   "since": "0.2"
+  },
+  {
+   "key": "SN5",
+   "name": "Germany, Saxony, Gauss-Kruger zone 5",
+   "source_crs": "EPSG:3399",
+   "target_crs": "EPSG:25833",
+   "grid": {
+    "name": "de_geosn_NTv2_SN.tif",
+    "sha256": "211caa07476e351146117beb9281184b97caeae58ff9724517b4630ac03f7028",
+    "url": "https://cdn.proj.org/de_geosn_NTv2_SN.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "DE-SN"
+    ]
+   },
+   "licence": "Data licence Germany - attribution - version 2.0 (dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0)",
+   "attribution": "Derived from work by GeoSN, Staatsbetrieb Geobasisinformation und Vermessung Sachsen. Source: NTv2_SN, as de_geosn_NTv2_SN.tif at https://cdn.proj.org/de_geosn_NTv2_SN.tif. The data were changed: a table holds rates computed from the grid, not the grid.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA7",
+   "name": "Canada, NAD27 national grid, UTM zone 7",
+   "source_crs": "EPSG:26707",
+   "target_crs": "EPSG:32607",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA8",
+   "name": "Canada, NAD27 national grid, UTM zone 8",
+   "source_crs": "EPSG:26708",
+   "target_crs": "EPSG:32608",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA9",
+   "name": "Canada, NAD27 national grid, UTM zone 9",
+   "source_crs": "EPSG:26709",
+   "target_crs": "EPSG:32609",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA10",
+   "name": "Canada, NAD27 national grid, UTM zone 10",
+   "source_crs": "EPSG:26710",
+   "target_crs": "EPSG:32610",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA11",
+   "name": "Canada, NAD27 national grid, UTM zone 11",
+   "source_crs": "EPSG:26711",
+   "target_crs": "EPSG:32611",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA12",
+   "name": "Canada, NAD27 national grid, UTM zone 12",
+   "source_crs": "EPSG:26712",
+   "target_crs": "EPSG:32612",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA13",
+   "name": "Canada, NAD27 national grid, UTM zone 13",
+   "source_crs": "EPSG:26713",
+   "target_crs": "EPSG:32613",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA14",
+   "name": "Canada, NAD27 national grid, UTM zone 14",
+   "source_crs": "EPSG:26714",
+   "target_crs": "EPSG:32614",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA15",
+   "name": "Canada, NAD27 national grid, UTM zone 15",
+   "source_crs": "EPSG:26715",
+   "target_crs": "EPSG:32615",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA16",
+   "name": "Canada, NAD27 national grid, UTM zone 16",
+   "source_crs": "EPSG:26716",
+   "target_crs": "EPSG:32616",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA17",
+   "name": "Canada, NAD27 national grid, UTM zone 17",
+   "source_crs": "EPSG:26717",
+   "target_crs": "EPSG:32617",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA18",
+   "name": "Canada, NAD27 national grid, UTM zone 18",
+   "source_crs": "EPSG:26718",
+   "target_crs": "EPSG:32618",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA19",
+   "name": "Canada, NAD27 national grid, UTM zone 19",
+   "source_crs": "EPSG:26719",
+   "target_crs": "EPSG:32619",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA20",
+   "name": "Canada, NAD27 national grid, UTM zone 20",
+   "source_crs": "EPSG:26720",
+   "target_crs": "EPSG:32620",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA21",
+   "name": "Canada, NAD27 national grid, UTM zone 21",
+   "source_crs": "EPSG:26721",
+   "target_crs": "EPSG:32621",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "CA22",
+   "name": "Canada, NAD27 national grid, UTM zone 22",
+   "source_crs": "EPSG:26722",
+   "target_crs": "EPSG:32622",
+   "grid": {
+    "name": "ca_nrc_ntv2_0.tif",
+    "sha256": "1c71996385fc51b4bcfb0d9119ebf4f14d632987cb116127c2110840cdbc0897",
+    "url": "https://cdn.proj.org/ca_nrc_ntv2_0.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "CAN"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z49",
+   "name": "Australia, AGD66, AMG zone 49",
+   "source_crs": "EPSG:20249",
+   "target_crs": "EPSG:28349",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z50",
+   "name": "Australia, AGD66, AMG zone 50",
+   "source_crs": "EPSG:20250",
+   "target_crs": "EPSG:28350",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z51",
+   "name": "Australia, AGD66, AMG zone 51",
+   "source_crs": "EPSG:20251",
+   "target_crs": "EPSG:28351",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z52",
+   "name": "Australia, AGD66, AMG zone 52",
+   "source_crs": "EPSG:20252",
+   "target_crs": "EPSG:28352",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z53",
+   "name": "Australia, AGD66, AMG zone 53",
+   "source_crs": "EPSG:20253",
+   "target_crs": "EPSG:28353",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z54",
+   "name": "Australia, AGD66, AMG zone 54",
+   "source_crs": "EPSG:20254",
+   "target_crs": "EPSG:28354",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z55",
+   "name": "Australia, AGD66, AMG zone 55",
+   "source_crs": "EPSG:20255",
+   "target_crs": "EPSG:28355",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z56",
+   "name": "Australia, AGD66, AMG zone 56",
+   "source_crs": "EPSG:20256",
+   "target_crs": "EPSG:28356",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z57",
+   "name": "Australia, AGD66, AMG zone 57",
+   "source_crs": "EPSG:20257",
+   "target_crs": "EPSG:28357",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A66z58",
+   "name": "Australia, AGD66, AMG zone 58",
+   "source_crs": "EPSG:20258",
+   "target_crs": "EPSG:28358",
+   "grid": {
+    "name": "au_icsm_A66_National_13_09_01.tif",
+    "sha256": "3734a647f24ae6424ffd55253d6b28df9035c04e530b54f66011d1abd2e924ca",
+    "url": "https://cdn.proj.org/au_icsm_A66_National_13_09_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z49",
+   "name": "Australia, AGD84, AMG zone 49",
+   "source_crs": "EPSG:20349",
+   "target_crs": "EPSG:28349",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z50",
+   "name": "Australia, AGD84, AMG zone 50",
+   "source_crs": "EPSG:20350",
+   "target_crs": "EPSG:28350",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z51",
+   "name": "Australia, AGD84, AMG zone 51",
+   "source_crs": "EPSG:20351",
+   "target_crs": "EPSG:28351",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z52",
+   "name": "Australia, AGD84, AMG zone 52",
+   "source_crs": "EPSG:20352",
+   "target_crs": "EPSG:28352",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z53",
+   "name": "Australia, AGD84, AMG zone 53",
+   "source_crs": "EPSG:20353",
+   "target_crs": "EPSG:28353",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z54",
+   "name": "Australia, AGD84, AMG zone 54",
+   "source_crs": "EPSG:20354",
+   "target_crs": "EPSG:28354",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z55",
+   "name": "Australia, AGD84, AMG zone 55",
+   "source_crs": "EPSG:20355",
+   "target_crs": "EPSG:28355",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "A84z56",
+   "name": "Australia, AGD84, AMG zone 56",
+   "source_crs": "EPSG:20356",
+   "target_crs": "EPSG:28356",
+   "grid": {
+    "name": "au_icsm_National_84_02_07_01.tif",
+    "sha256": "e15e4c2d91be51d4b6fb238cd8e0eddbf8033d7ed5cb24f146ba26e679b79e0f",
+    "url": "https://cdn.proj.org/au_icsm_National_84_02_07_01.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "AUS"
+    ]
+   },
+   "licence": "Creative Commons Attribution 4.0",
+   "attribution": "ICSM, Intergovernmental Committee on Surveying and Mapping, Australia.",
+   "since": "0.2"
+  },
+  {
+   "key": "QC27z17",
+   "name": "Canada, Quebec, NAD27, UTM zone 17",
+   "source_crs": "EPSG:26717",
+   "target_crs": "EPSG:32617",
+   "grid": {
+    "name": "ca_nrc_NA27SCRS.tif",
+    "sha256": "b6bba85b3eb8115ca643172edd8fcf3c21a9610152954772e2ae0ed5c9251099",
+    "url": "https://cdn.proj.org/ca_nrc_NA27SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2"
+  },
+  {
+   "key": "QC83z17",
+   "name": "Canada, Quebec, NAD83, UTM zone 17",
+   "source_crs": "EPSG:26917",
+   "target_crs": "EPSG:32617",
+   "grid": {
+    "name": "ca_nrc_NA83SCRS.tif",
+    "sha256": "67a09bf04e05458308cfc4236a9188fd9e99c20ca6191f2b6cfa5da64c9a9dfc",
+    "url": "https://cdn.proj.org/ca_nrc_NA83SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2",
+   "leave_out": "PROJ and this library's reading of ca_nrc_NA83SCRS.tif disagree on which grid applies in the area of the sub-grid CENTRE1M, by up to 0.8 m"
+  },
+  {
+   "key": "QC27z18",
+   "name": "Canada, Quebec, NAD27, UTM zone 18",
+   "source_crs": "EPSG:26718",
+   "target_crs": "EPSG:32618",
+   "grid": {
+    "name": "ca_nrc_NA27SCRS.tif",
+    "sha256": "b6bba85b3eb8115ca643172edd8fcf3c21a9610152954772e2ae0ed5c9251099",
+    "url": "https://cdn.proj.org/ca_nrc_NA27SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2"
+  },
+  {
+   "key": "QC83z18",
+   "name": "Canada, Quebec, NAD83, UTM zone 18",
+   "source_crs": "EPSG:26918",
+   "target_crs": "EPSG:32618",
+   "grid": {
+    "name": "ca_nrc_NA83SCRS.tif",
+    "sha256": "67a09bf04e05458308cfc4236a9188fd9e99c20ca6191f2b6cfa5da64c9a9dfc",
+    "url": "https://cdn.proj.org/ca_nrc_NA83SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2",
+   "leave_out": "PROJ and this library's reading of ca_nrc_NA83SCRS.tif disagree on which grid applies in the area of the sub-grid CENTRE1M, by up to 0.8 m"
+  },
+  {
+   "key": "QC27z19",
+   "name": "Canada, Quebec, NAD27, UTM zone 19",
+   "source_crs": "EPSG:26719",
+   "target_crs": "EPSG:32619",
+   "grid": {
+    "name": "ca_nrc_NA27SCRS.tif",
+    "sha256": "b6bba85b3eb8115ca643172edd8fcf3c21a9610152954772e2ae0ed5c9251099",
+    "url": "https://cdn.proj.org/ca_nrc_NA27SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2"
+  },
+  {
+   "key": "QC83z19",
+   "name": "Canada, Quebec, NAD83, UTM zone 19",
+   "source_crs": "EPSG:26919",
+   "target_crs": "EPSG:32619",
+   "grid": {
+    "name": "ca_nrc_NA83SCRS.tif",
+    "sha256": "67a09bf04e05458308cfc4236a9188fd9e99c20ca6191f2b6cfa5da64c9a9dfc",
+    "url": "https://cdn.proj.org/ca_nrc_NA83SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2",
+   "leave_out": "PROJ and this library's reading of ca_nrc_NA83SCRS.tif disagree on which grid applies in the area of the sub-grid CENTRE1M, by up to 0.8 m"
+  },
+  {
+   "key": "QC27z20",
+   "name": "Canada, Quebec, NAD27, UTM zone 20",
+   "source_crs": "EPSG:26720",
+   "target_crs": "EPSG:32620",
+   "grid": {
+    "name": "ca_nrc_NA27SCRS.tif",
+    "sha256": "b6bba85b3eb8115ca643172edd8fcf3c21a9610152954772e2ae0ed5c9251099",
+    "url": "https://cdn.proj.org/ca_nrc_NA27SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2"
+  },
+  {
+   "key": "QC83z20",
+   "name": "Canada, Quebec, NAD83, UTM zone 20",
+   "source_crs": "EPSG:26920",
+   "target_crs": "EPSG:32620",
+   "grid": {
+    "name": "ca_nrc_NA83SCRS.tif",
+    "sha256": "67a09bf04e05458308cfc4236a9188fd9e99c20ca6191f2b6cfa5da64c9a9dfc",
+    "url": "https://cdn.proj.org/ca_nrc_NA83SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2",
+   "leave_out": "PROJ and this library's reading of ca_nrc_NA83SCRS.tif disagree on which grid applies in the area of the sub-grid CENTRE1M, by up to 0.8 m"
+  },
+  {
+   "key": "QC27z21",
+   "name": "Canada, Quebec, NAD27, UTM zone 21",
+   "source_crs": "EPSG:26721",
+   "target_crs": "EPSG:32621",
+   "grid": {
+    "name": "ca_nrc_NA27SCRS.tif",
+    "sha256": "b6bba85b3eb8115ca643172edd8fcf3c21a9610152954772e2ae0ed5c9251099",
+    "url": "https://cdn.proj.org/ca_nrc_NA27SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2"
+  },
+  {
+   "key": "QC83z21",
+   "name": "Canada, Quebec, NAD83, UTM zone 21",
+   "source_crs": "EPSG:26921",
+   "target_crs": "EPSG:32621",
+   "grid": {
+    "name": "ca_nrc_NA83SCRS.tif",
+    "sha256": "67a09bf04e05458308cfc4236a9188fd9e99c20ca6191f2b6cfa5da64c9a9dfc",
+    "url": "https://cdn.proj.org/ca_nrc_NA83SCRS.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-QC"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Quebec.",
+   "since": "0.2",
+   "leave_out": "PROJ and this library's reading of ca_nrc_NA83SCRS.tif disagree on which grid applies in the area of the sub-grid CENTRE1M, by up to 0.8 m"
+  },
+  {
+   "key": "SK27z12",
+   "name": "Canada, Saskatchewan, NAD27, UTM zone 12",
+   "source_crs": "EPSG:26712",
+   "target_crs": "EPSG:32612",
+   "grid": {
+    "name": "ca_nrc_SK27-98.tif",
+    "sha256": "9bda5887ad117c9af580ebea0e35912d137e3aebca5195f8a9b9e08507abeb5c",
+    "url": "https://cdn.proj.org/ca_nrc_SK27-98.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-SK"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Saskatchewan.",
+   "since": "0.2"
+  },
+  {
+   "key": "SK83z12",
+   "name": "Canada, Saskatchewan, NAD83, UTM zone 12",
+   "source_crs": "EPSG:26912",
+   "target_crs": "EPSG:32612",
+   "grid": {
+    "name": "ca_nrc_SK83-98.tif",
+    "sha256": "03c3ba83d438e58e664b5870bbbc7683a3bf72dafdaa4808b9f37417ee6d8eed",
+    "url": "https://cdn.proj.org/ca_nrc_SK83-98.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-SK"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Saskatchewan.",
+   "since": "0.2"
+  },
+  {
+   "key": "SK27z13",
+   "name": "Canada, Saskatchewan, NAD27, UTM zone 13",
+   "source_crs": "EPSG:26713",
+   "target_crs": "EPSG:32613",
+   "grid": {
+    "name": "ca_nrc_SK27-98.tif",
+    "sha256": "9bda5887ad117c9af580ebea0e35912d137e3aebca5195f8a9b9e08507abeb5c",
+    "url": "https://cdn.proj.org/ca_nrc_SK27-98.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-SK"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Saskatchewan.",
+   "since": "0.2"
+  },
+  {
+   "key": "SK83z13",
+   "name": "Canada, Saskatchewan, NAD83, UTM zone 13",
+   "source_crs": "EPSG:26913",
+   "target_crs": "EPSG:32613",
+   "grid": {
+    "name": "ca_nrc_SK83-98.tif",
+    "sha256": "03c3ba83d438e58e664b5870bbbc7683a3bf72dafdaa4808b9f37417ee6d8eed",
+    "url": "https://cdn.proj.org/ca_nrc_SK83-98.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-SK"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Saskatchewan.",
+   "since": "0.2"
+  },
+  {
+   "key": "SK27z14",
+   "name": "Canada, Saskatchewan, NAD27, UTM zone 14",
+   "source_crs": "EPSG:26714",
+   "target_crs": "EPSG:32614",
+   "grid": {
+    "name": "ca_nrc_SK27-98.tif",
+    "sha256": "9bda5887ad117c9af580ebea0e35912d137e3aebca5195f8a9b9e08507abeb5c",
+    "url": "https://cdn.proj.org/ca_nrc_SK27-98.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-SK"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Saskatchewan.",
+   "since": "0.2"
+  },
+  {
+   "key": "SK83z14",
+   "name": "Canada, Saskatchewan, NAD83, UTM zone 14",
+   "source_crs": "EPSG:26914",
+   "target_crs": "EPSG:32614",
+   "grid": {
+    "name": "ca_nrc_SK83-98.tif",
+    "sha256": "03c3ba83d438e58e664b5870bbbc7683a3bf72dafdaa4808b9f37417ee6d8eed",
+    "url": "https://cdn.proj.org/ca_nrc_SK83-98.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-SK"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Saskatchewan.",
+   "since": "0.2"
+  },
+  {
+   "key": "AB83z11",
+   "name": "Canada, Alberta, NAD83, UTM zone 11",
+   "source_crs": "EPSG:26911",
+   "target_crs": "EPSG:32611",
+   "grid": {
+    "name": "ca_nrc_ABCSRSV4.tif",
+    "sha256": "0953dcb19f00ab35c5563a445ff966e92701e23801370259c9fee8599e780032",
+    "url": "https://cdn.proj.org/ca_nrc_ABCSRSV4.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-AB"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Alberta.",
+   "since": "0.2"
+  },
+  {
+   "key": "AB83z12",
+   "name": "Canada, Alberta, NAD83, UTM zone 12",
+   "source_crs": "EPSG:26912",
+   "target_crs": "EPSG:32612",
+   "grid": {
+    "name": "ca_nrc_ABCSRSV4.tif",
+    "sha256": "0953dcb19f00ab35c5563a445ff966e92701e23801370259c9fee8599e780032",
+    "url": "https://cdn.proj.org/ca_nrc_ABCSRSV4.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "CA-AB"
+    ]
+   },
+   "licence": "Open Government Licence - Canada",
+   "attribution": "Natural Resources Canada; Alberta.",
+   "since": "0.2"
+  },
+  {
+   "key": "BR69z17N",
+   "name": "Brazil, SAD69, UTM zone 17N",
+   "source_crs": "EPSG:5463",
+   "target_crs": "EPSG:31971",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z18N",
+   "name": "Brazil, SAD69, UTM zone 18N",
+   "source_crs": "EPSG:29168",
+   "target_crs": "EPSG:31972",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z19N",
+   "name": "Brazil, SAD69, UTM zone 19N",
+   "source_crs": "EPSG:29169",
+   "target_crs": "EPSG:31973",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z20N",
+   "name": "Brazil, SAD69, UTM zone 20N",
+   "source_crs": "EPSG:29170",
+   "target_crs": "EPSG:31974",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z21N",
+   "name": "Brazil, SAD69, UTM zone 21N",
+   "source_crs": "EPSG:29171",
+   "target_crs": "EPSG:31975",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z22N",
+   "name": "Brazil, SAD69, UTM zone 22N",
+   "source_crs": "EPSG:29172",
+   "target_crs": "EPSG:31976",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z17S",
+   "name": "Brazil, SAD69, UTM zone 17S",
+   "source_crs": "EPSG:29187",
+   "target_crs": "EPSG:31977",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z18S",
+   "name": "Brazil, SAD69, UTM zone 18S",
+   "source_crs": "EPSG:29188",
+   "target_crs": "EPSG:31978",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z19S",
+   "name": "Brazil, SAD69, UTM zone 19S",
+   "source_crs": "EPSG:29189",
+   "target_crs": "EPSG:31979",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z20S",
+   "name": "Brazil, SAD69, UTM zone 20S",
+   "source_crs": "EPSG:29190",
+   "target_crs": "EPSG:31980",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z21S",
+   "name": "Brazil, SAD69, UTM zone 21S",
+   "source_crs": "EPSG:29191",
+   "target_crs": "EPSG:31981",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z22S",
+   "name": "Brazil, SAD69, UTM zone 22S",
+   "source_crs": "EPSG:29192",
+   "target_crs": "EPSG:31982",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z23S",
+   "name": "Brazil, SAD69, UTM zone 23S",
+   "source_crs": "EPSG:29193",
+   "target_crs": "EPSG:31983",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z24S",
+   "name": "Brazil, SAD69, UTM zone 24S",
+   "source_crs": "EPSG:29194",
+   "target_crs": "EPSG:31984",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR69z25S",
+   "name": "Brazil, SAD69, UTM zone 25S",
+   "source_crs": "EPSG:29195",
+   "target_crs": "EPSG:31985",
+   "grid": {
+    "name": "br_ibge_SAD69_003.tif",
+    "sha256": "350fff6403c561253249a5cc5f6fd83f8b17dfd775df521aab6b3895d5288e81",
+    "url": "https://cdn.proj.org/br_ibge_SAD69_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z18S",
+   "name": "Brazil, SAD69(96), UTM zone 18S",
+   "source_crs": "EPSG:5875",
+   "target_crs": "EPSG:31978",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z19S",
+   "name": "Brazil, SAD69(96), UTM zone 19S",
+   "source_crs": "EPSG:5876",
+   "target_crs": "EPSG:31979",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z20S",
+   "name": "Brazil, SAD69(96), UTM zone 20S",
+   "source_crs": "EPSG:5877",
+   "target_crs": "EPSG:31980",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z21S",
+   "name": "Brazil, SAD69(96), UTM zone 21S",
+   "source_crs": "EPSG:5531",
+   "target_crs": "EPSG:31981",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z22S",
+   "name": "Brazil, SAD69(96), UTM zone 22S",
+   "source_crs": "EPSG:5858",
+   "target_crs": "EPSG:31982",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z23S",
+   "name": "Brazil, SAD69(96), UTM zone 23S",
+   "source_crs": "EPSG:5533",
+   "target_crs": "EPSG:31983",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z24S",
+   "name": "Brazil, SAD69(96), UTM zone 24S",
+   "source_crs": "EPSG:5534",
+   "target_crs": "EPSG:31984",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "BR96z25S",
+   "name": "Brazil, SAD69(96), UTM zone 25S",
+   "source_crs": "EPSG:5535",
+   "target_crs": "EPSG:31985",
+   "grid": {
+    "name": "br_ibge_SAD96_003.tif",
+    "sha256": "18fb81306468c2a069a35fb4b99c451e1f60398a471858692570972ae427c6fc",
+    "url": "https://cdn.proj.org/br_ibge_SAD96_003.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "BRA"
+    ]
+   },
+   "licence": "Creative Commons Attribution Share-Alike 4.0",
+   "attribution": "IBGE, Brazil.",
+   "since": "0.2",
+   "pending": "share-alike licence (CC BY-SA 4.0), under which a table would fall too: kept out of the package"
+  },
+  {
+   "key": "AK1",
+   "name": "USA, Alaska, NAD27, UTM zone 1",
+   "source_crs": "EPSG:26701",
+   "target_crs": "EPSG:32601",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK2",
+   "name": "USA, Alaska, NAD27, UTM zone 2",
+   "source_crs": "EPSG:26702",
+   "target_crs": "EPSG:32602",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK3",
+   "name": "USA, Alaska, NAD27, UTM zone 3",
+   "source_crs": "EPSG:26703",
+   "target_crs": "EPSG:32603",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK4",
+   "name": "USA, Alaska, NAD27, UTM zone 4",
+   "source_crs": "EPSG:26704",
+   "target_crs": "EPSG:32604",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK5",
+   "name": "USA, Alaska, NAD27, UTM zone 5",
+   "source_crs": "EPSG:26705",
+   "target_crs": "EPSG:32605",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK6",
+   "name": "USA, Alaska, NAD27, UTM zone 6",
+   "source_crs": "EPSG:26706",
+   "target_crs": "EPSG:32606",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK7",
+   "name": "USA, Alaska, NAD27, UTM zone 7",
+   "source_crs": "EPSG:26707",
+   "target_crs": "EPSG:32607",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK8",
+   "name": "USA, Alaska, NAD27, UTM zone 8",
+   "source_crs": "EPSG:26708",
+   "target_crs": "EPSG:32608",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK9",
+   "name": "USA, Alaska, NAD27, UTM zone 9",
+   "source_crs": "EPSG:26709",
+   "target_crs": "EPSG:32609",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK59",
+   "name": "USA, Alaska, NAD27, UTM zone 59",
+   "source_crs": "EPSG:3370",
+   "target_crs": "EPSG:32659",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "AK60",
+   "name": "USA, Alaska, NAD27, UTM zone 60",
+   "source_crs": "EPSG:3371",
+   "target_crs": "EPSG:32660",
+   "grid": {
+    "name": "us_noaa_alaska.tif",
+    "sha256": "9d29d595b66e2316411af73993fbb6cc298e2917ef3ca88ab2f80b22b147d653",
+    "url": "https://cdn.proj.org/us_noaa_alaska.tif"
+   },
+   "mask": {
+    "source": "admin0",
+    "field": "ADM0_A3",
+    "values": [
+     "USA"
+    ]
+   },
+   "licence": "Public Domain",
+   "attribution": "NOAA, National Geodetic Survey.",
+   "since": "0.2"
+  },
+  {
+   "key": "BW",
+   "name": "Germany, Baden-Wuerttemberg",
+   "source_crs": "EPSG:31467",
+   "target_crs": "EPSG:25832",
+   "grid": {
+    "name": "de_lgl_bw_BWTA2017.tif",
+    "sha256": "83adfea14dbe037f1dc3f717949b6f23304f362eccdc198cf31d4cd5e54be9b6",
+    "url": "https://cdn.proj.org/de_lgl_bw_BWTA2017.tif"
+   },
+   "mask": {
+    "source": "admin1",
+    "field": "iso_3166_2",
+    "values": [
+     "DE-BW"
+    ]
+   },
+   "licence": "Data licence Germany - attribution - version 2.0 (dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0)",
+   "attribution": "Derived from work by www.lgl-bw.de, Landesamt fuer Geoinformation und Landentwicklung Baden-Wuerttemberg (LGL). Source: BWTA2017, as de_lgl_bw_BWTA2017.tif at https://cdn.proj.org/de_lgl_bw_BWTA2017.tif. The data were changed: a table holds rates computed from the grid, not the grid.",
+   "since": "0.2",
+   "ship": {
+    "variants": [
+     "block"
+    ],
+    "directions": [
+     "forward",
+     "opposite"
+    ],
+    "why": "a full table of this grid is 16 MB in each direction; the block tables of both directions ship, with blocks of 0.25 km, and the full tables come from the local build"
+   },
+   "block_km": 0.25
+  }
+ ]
+}

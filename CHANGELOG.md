@@ -1,0 +1,69 @@
+# Changes
+
+The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
+
+## 0.2.0
+
+Prepared on 22 December 2026 as the first version for publication. **Against 0.2.0rc2, words and metadata changed, and one exit status of the rebuild. No table changed, and no result:** every table file is byte for byte the one of 0.2.0rc2.
+
+- **Attribution.** The licence texts of all sources were read, and `NOTICE` now holds what each asks for: the address of the licence, the source file with its date, a note of change, and the words a licence or an agency prescribes. New in it: the copyright notice and licence text of OSTN15, the statement of the Open Government Licence - Canada, IGN Spain's own form, the notice of PROJ, and the ownership of the EPSG Dataset. `docs/LICENSING.md` says for each licence what was read, where the note stands, and what is unclear.
+- **The tables depend on the kind of processor.** Found while the tests for a clean machine were prepared: rebuilt on Intel code, one of the four tables of the Netherlands and France had one rate of 50,980 one step lower, and the others differed in the last digits of their headers. Nothing was above its bound. The README and `docs/TABLES.md` say so; before, they said byte for byte without that condition. The test of the rebuild compares bytes on Apple silicon. Elsewhere it compares rates, and allows one step in one cell of a thousand: a limit that was set after the difference had been seen.
+- **The title of `docs/PROOF.md`** names the statement the document is about, and no longer gives a result a name that its own second paragraph withholds. The document says who has read it: AI models, and no person.
+- **References to internal notes** are gone from the documents, the code and `specs.json`; the reasons themselves stand there.
+- **The README** has the known limits in one place, a section on status and support, one on citing, and the set-up of the MCP server with `uvx`.
+- **Tests:** the MCP server is started as a client starts it, and each of its five tools is compared with the Python function; `NOTICE` is checked against the list of grids. `tools/fetch_grids.py` fetches the grids the tests need. Two workflows for GitHub, one for the tests and one for publishing.
+- **The rebuild** no longer ends with status 1 where nothing differs. It counted the 30 tables of Brazil as a difference, because the package holds no hashes of tables it does not ship. It now says so and leaves them out of the comparison.
+- **Where the tests have run:** on Linux x86-64 as well, with Python 3.11 (PROJ 9.5.1), 3.12 and 3.13 (PROJ 9.8.1), 126 passed and 1 skipped on each. That was before the last changes to this version, which touched texts and metadata and took out seven tests. The README has the table.
+- **The source archive** takes its folders at the top of the source only. Before, a virtual environment inside the folder put its own `tests` and `src` folders into the archive.
+- **Package metadata:** licence, author, links, keywords, classifiers.
+
+## 0.2.0rc2 (release candidate, 22 December 2026)
+
+- **The value `"proven"` of `kind` is now `"interval-checked"`:** in results, in `available()`, in the headers of the tables, on the command line and in the MCP server. The other value, `"empirically validated"`, stays. The new name says what was done: the constants behind the margin are bounded by interval arithmetic. It is not a proof of the number returned, which is computed from them in double precision with allowances and rests on a measured, not derived, distance between PROJ's inverse projection and the exact one (`docs/PROOF.md`, assumptions A8 and A5).
+- **The table files.** The value was changed in the headers of the 222 tables that had it, of 369. No other entry of a header changed, and the packed rates are the same bytes. The hashes of those files in the manifest are new; `built_with` still names 0.2.0rc1, the version that built the tables.
+- **A table with any other value of `kind` is refused,** with its path and the value. The old value is not read as the new one: a table built locally with 0.2.0rc1 has to be built again.
+- **The rebuild** compares every byte of a table but the version of gridbound that its header names. The manifest gives that version for each table.
+
+## 0.2.0rc1 (release candidate, 22 December 2026)
+
+**Found on the way, and stated first.** While the tables for files with several grids were being built, three pairs of 10 m laid across an edge between two grids exceeded their bound by 1 to 2 micrometres (largest truth over bound 1.73), on the AGD66 table of AMG zone 52. PROJ widens the extent of each grid by 1e-5 of a cell and holds the grid's edge value in that sliver; the table had charged the jump on the edge line only. The charge at edges is now derived from PROJ's rule, every table gets targeted tests at each structural boundary, and the pair lengths of 1 cm and 1 m were added. All of this came after the failing pairs were seen. Release 0.1.0 was checked: it gives no bound in the places concerned (its tables stop a cell short of every grid edge).
+
+New:
+
+- **Direction and area.** `direction_bound` for a pair of points, `area_bound` for the vertices of a polygon, with the array forms. Same result object, same `None` with a reason, same `within()`.
+- **Files with several grids:** tiles side by side and sub-grids inside a parent, as PROJ chooses among them. One table per file and pair of systems. New regions: Canada (national NAD27 grid, Quebec NAD27, Saskatchewan, Alberta), Australia's AGD66 and AGD84, Saxony. A path that touches an edge between grids pays a charge; `Result.jump_m` gives it.
+- **More single grids:** Alaska (across the 180th meridian), Baden-Württemberg.
+- **The opposite direction** (new system to old), for files with one grid.
+- **An interval-checked margin** where the module behind `docs/PROOF.md` has the projections and the Helmert form of the operation. `Result.kind` says for each result whether it rests on such a margin. The argument has had one reading besides its author's, by an AI model in a separate session, not by a person; it did not go through the projection formulas or the jet arithmetic line by line (`docs/PROOF.md` says what it checked).
+- **Command line** (`gridbound bound | area | list | rebuild`) and a small **MCP server** over stdio (`gridbound-mcp`, optional extra `mcp`), both mirroring the Python functions.
+- **Validation by random pairs plus targeted tests at structural boundaries** (`docs/VALIDATION.md`). 90,000 random pairs per table, where 0.1.0 had 70,000.
+- **The coarse operation is checked at run time.** A table records the operation's whole definition as PROJ gave it at the build. A query compares it with the definition the installed PROJ gives, and returns no bound, with the reason, where they differ, where PROJ no longer lists the operation, or where it does not know one of the two systems. The version number is not compared.
+- **The caller can name the grid** (`grid=`, by file name or sha256; `--grid` on the command line) where an operation has tables against more than one. Without a name, a question is answered against the default grid of its points or not at all: the first, in PROJ's ranking (smaller stated accuracy, then smaller area), of the grids this package has a table for and whose area of use holds the point. PROJ itself may take another operation, depending on the grids installed. There is no fall-back to another grid; the reason names a grid that has a bound. `Result.grid_choice` says why a result is against its grid; `grid_order()` lists the grids of an operation in the ranking. North of 40°N in the USA this means naming `us_noaa_conus.tif` (`README.md`).
+- **The area bound concerns exact areas.** The README and `docs/METHOD.md` say that a plain shoelace sum on projected coordinates has a rounding error that can exceed the bound for small polygons, and to subtract a local origin first; a test shows both.
+- Distortion maps per operation (`docs/maps/`), a technical note (`docs/NOTE.md`), licence files.
+
+After a second review of the proof documents (by an AI model that had the documents and not the code; `docs/proof/REVIEW.md` answers each of its 22 findings):
+
+- `docs/PROOF.md` states its result with the exact inverse of the source projection and passes to PROJ's inverse separately; `tools/inverse_check.py` measures PROJ's inverse against the exact one for every table with an interval-checked margin (`docs/proof/INVERSE.md`).
+- A new assumption, A8: only the constants of a block are interval results; the arithmetic of a cell and of a query is double precision with allowances.
+- The builder refuses a cell whose `δ` is above one half (it removes no cell of this release), refuses a block of the interval check that leaves the branch of a formula (none is refused), and refuses a grid whose cells are 8.99 times longer than wide or more (the largest is 4).
+- A new targeted test, `corner_slivers`, in the square beyond a corner of a grid, where the sliver difference has a mixed term that `docs/METHOD.md` had left out; the charge already covered it.
+- The documents now say what the code does where they said less or something else: the norm of a tensor of interval derivatives, the corners of a cell shared between grids, the cells a piece takes (the whole rectangle of its ends), `σ` (a smallest singular value, not a side), and when a cell gets a rate.
+- The claim that a shoelace sum from a local origin is good to 1e-12 m² is withdrawn; it is false for a long narrow polygon. The bound given now goes with the extent of the polygon.
+- No rate of any table changed.
+
+Changed:
+
+- Table format 2. Tables of 0.1.0 are not read.
+- An Australian GDA94 to GDA2020 zone is one table over all tiles of the grid file; in 0.1.0 each tile was a table.
+- `available()` lists an operation once per grid file.
+- The validated area reaches the rim of a grid; in 0.1.0 it stopped one cell short.
+- Build backend hatchling; the package installs from a read-only folder.
+- Brazil stays out of the package (share-alike licence); its tables are still built and validated by the rebuild, and kept apart.
+- Baden-Württemberg: the package ships the block table only, in both directions, with blocks of about 0.25 km (641 kB each; 1.7 times looser than the full table in the median). The full tables come from the local build and are listed with their hashes (`docs/TABLES.md`).
+
+Left out, with the reason: see "Regions left out" in `docs/OPERATIONS.md` and `docs/LICENSING.md`.
+
+## 0.1.0 (21 December 2026)
+
+Distance bounds for 48 operations between 32 pairs of systems, 80 tables, estimated margin, "empirically validated" on 70,000 random pairs per table of 10 m and longer.

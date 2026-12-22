@@ -1,0 +1,54 @@
+# hatchling writes nothing into the source folder while it builds, so the package also installs from a
+# read-only folder (a shared folder of a virtual machine, for one)
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gridbound"
+version = "0.2.0"
+description = "Bounds on the distortion that a coarse datum transformation adds to distances, areas and directions."
+readme = "README.md"
+requires-python = ">=3.10"
+# the code is Apache-2.0; the others are the licences of the grids the tables are derived from (NOTICE, docs/LICENSING.md)
+license = "Apache-2.0 AND BSD-2-Clause AND CC-BY-4.0 AND CC0-1.0 AND DL-DE-BY-2.0 AND OGL-Canada-2.0 AND etalab-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Viktor Vindevogel (Geospatial Machines)" }]
+keywords = ["geodesy", "datum transformation", "coordinate transformation", "error bounds", "PROJ", "NTv2", "GIS", "surveying"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = ["numpy>=1.24", "pyproj>=3.6"]
+
+[project.urls]
+Repository = "https://github.com/geospatial-machines/gridbound"
+Issues = "https://github.com/geospatial-machines/gridbound/issues"
+Changelog = "https://github.com/geospatial-machines/gridbound/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+# what building or rebuilding a table needs, on top of the two runtime dependencies
+# mpmath: the interval arithmetic behind the interval-checked margin (docs/PROOF.md)
+build = ["tifffile>=2023.1", "imagecodecs>=2023.1", "pyshp>=2.3", "pillow>=9", "mpmath>=1.3"]
+# the MCP server over stdio (gridbound-mcp); it holds no language model
+mcp = ["mcp>=1.2"]
+test = ["pytest>=7", "tifffile>=2023.1", "imagecodecs>=2023.1", "pyshp>=2.3", "pillow>=9", "mpmath>=1.3"]
+
+[project.scripts]
+gridbound = "gridbound.cli:main"
+gridbound-mcp = "gridbound.mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gridbound"]
+
+[tool.hatch.build.targets.sdist]
+# with a slash in front: these folders at the top only, not every folder of that name (a virtual environment has many)
+include = ["/src", "/tests", "/docs", "/examples", "/tools", "/README.md", "/LICENSE", "/NOTICE", "/CHANGELOG.md", "/.gitignore"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

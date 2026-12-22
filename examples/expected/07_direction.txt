@@ -1,0 +1,8 @@
+length of the line            250 m
+bound on the direction        5.9 seconds of arc (2.84e-05 rad)
+  that is, across the line    7.1 mm at its far end
+bound on the length           7.1 mm
+kind                          interval-checked
+relative to                   uk_os_OSTN15_NTv2_OSGBtoETRS.tif
+direction within 10 seconds?  True
+length within 5 mm?           False

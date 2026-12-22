@@ -1,0 +1,7 @@
+area in the source system     10,000 m2
+bound on the area difference  0.58 m2  (58 parts per million of the area)
+largest local rate on the way 23.9 ppm
+kind                          interval-checked
+relative to                   ch_swisstopo_CHENyx06_ETRS.tif
+within 1 m2?                  True
+within 0.1 m2?                False   (False: not shown to be within; it does not say the difference is larger)

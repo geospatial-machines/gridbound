@@ -1,0 +1,69 @@
+{
+ "table": "CA10-1182-1c719963-2",
+ "operation": "NAD27 to WGS 84 (13)",
+ "checks": {
+  "1_block_constants": {
+   "points": 720,
+   "largest_value_over_bound": {
+    "M2_P": 0.9981266554751621,
+    "k1": 0.9792420334532339,
+    "k2": 0.8084105791253904,
+    "M1_Q": 0.9953465047625829,
+    "M2_Q": 0.9979505382885554,
+    "M3_Q": 0.9283297113333402,
+    "h_max": 0.9968986260741333,
+    "centre_h": 0.9451731336244263,
+    "centre_jac": 0.6885527151247284
+   }
+  },
+  "2_formulas_against_proj": {
+   "note": "largest relative difference between the derivatives of the formulas and differences of PROJ's results over 0.02 degrees",
+   "P_second": 3.120308073790884e-08,
+   "Q_second": 3.121984027996497e-08,
+   "Q_third": 0.00011198844058070703
+  },
+  "3_cells": {
+   "cells": 2787,
+   "lattice": "17 x 17",
+   "cells_whole": 2769,
+   "cells_shared_with_another_grid": 18,
+   "largest_value_over_bound": {
+    "D_second": 0.6311737577999537,
+    "p_second": 0.6573371339942642,
+    "grad_remainder_D": 0.3190855863960658,
+    "grad_remainder_p": 0.17052197084916876,
+    "rate": 0.9984538893302387
+   },
+   "cell_of_largest_rate_ratio": {
+    "grid": 70,
+    "cell": [
+     18,
+     34
+    ],
+    "local_rate_ppm": 699.814423439818,
+    "table_rate_ppm": 700.8980894543387
+   },
+   "across_a_change_of_grid": {
+    "note": "information, no counter-example: the largest apparent rate over one lattice step that spans the line where PROJ changes grids, over the cell's rate; the proof makes no claim there and the table charges the jump (check 4 tests that charge)",
+    "largest_apparent_rate_over_table_rate": 0.9772554731108002,
+    "cell": {
+     "grid": 2,
+     "cell": [
+      18,
+      0
+     ]
+    }
+   }
+  },
+  "4_pairs": {
+   "pairs": 19216,
+   "without_a_bound": 293,
+   "above": 0,
+   "largest_truth_over_bound": 0.9896796865845292,
+   "note": "truth = change of the vector between the points (coarse minus grid), which the bound covers"
+  }
+ },
+ "cells": 2787,
+ "largest_of_all": 0.9984538893302387,
+ "broken": false
+}

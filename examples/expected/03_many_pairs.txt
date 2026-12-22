@@ -1,0 +1,5 @@
+segments with a bound: 635 of 1000
+    no bound, a point lies outside the validated area: 365
+length   10 to  100 m: 243 segments, bound median   0.71 mm, largest    7.93 mm, shown within 1 cm: 100.0%
+length  100 to 1000 m: 234 segments, bound median   6.64 mm, largest   32.95 mm, shown within 1 cm:  67.1%
+length 1000 to 5000 m: 157 segments, bound median  45.74 mm, largest  264.25 mm, shown within 1 cm:   0.0%

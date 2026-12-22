@@ -1,0 +1,21 @@
+Regina. Grids with a table, in PROJ's ranking: ca_nrc_SK27-98.tif, ca_nrc_ntv2_0.tif
+
+grid asked for: (none: the default)
+    bound 5.7 mm on 200 m, relative to ca_nrc_SK27-98.tif (interval-checked)
+    why this grid: the default: the first grid, in PROJ's ranking, among the 2 that have a table and whose area of use holds the point (smallest stated accuracy first, here 1.5 m; of equal ones, the smaller area). PROJ itself may take another operation. Other grid: ca_nrc_ntv2_0.tif (2 m)
+
+grid asked for: ca_nrc_ntv2_0.tif
+    bound 4.5 mm on 200 m, relative to ca_nrc_ntv2_0.tif (interval-checked)
+    why this grid: the grid named in the question
+
+grid asked for: us_noaa_conus.tif
+    no bound: no table for this operation against the grid named
+
+South of Tacoma. Grids with a table, in PROJ's ranking: ca_nrc_ntv2_0.tif, us_noaa_conus.tif
+
+grid asked for: (none: the default)
+    no bound: the default grid here, ca_nrc_ntv2_0.tif, has no bound (a point lies outside the table); us_noaa_conus.tif has one: ask with grid="us_noaa_conus.tif"
+
+grid asked for: us_noaa_conus.tif
+    bound 6.4 mm on 200 m, relative to us_noaa_conus.tif (interval-checked)
+    why this grid: the grid named in the question
