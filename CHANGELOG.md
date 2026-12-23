@@ -4,7 +4,7 @@ The versions before 0.2.0 were not published. They are listed because the docume
 
 ## 0.3.0
 
-Published on DATE TO BE FILLED IN ON THE DAY.
+Version of 23 December 2026.
 
 **New: `check`. No table changed, and no bound.** `distance_bound`, `direction_bound` and `area_bound` answer as in 0.2.0, and every table file is byte for byte the one of 0.2.0.
 
