@@ -2,6 +2,70 @@
 
 This is the detail behind the [`README.md`](https://github.com/geospatial-machines/gridbound/blob/main/README.md). Where another document already says something, this one links to it.
 
+## Which operation do I get: `check`
+
+*In the development version; not in 0.2.0.*
+
+"I transform these points from A to B with pyproj. Which operation do I get here, is there a grid that is missing or not used, and what should I do?"
+
+```python
+from gridbound import check
+
+r = check(31370, 3812, (152287, 176569))  # Brussels, Lambert 72 to Lambert 2008
+r.status                                  # "grid_missing"
+r.groups[0].operation.name                # "BD72 to ETRS89 (2)", stated at 0.2 m
+r.groups[0].alternative.name              # "BD72 to ETRS89 (3)", stated at 0.01 m
+print(r)                                  # all of it in words, with the file, its address and the command
+```
+
+On the command line that is `gridbound check 31370 3812 152287 176569`, with `--json` for the result as data. The exit status is 0 when there is a diagnosis and 1 when the answer is undetermined.
+
+**What it describes.** What `pyproj.Transformer.from_crs(source, target, always_xy=True)` does with its default settings, in this environment, at these points. QGIS, GDAL, or a Transformer built with other options may choose otherwise. It describes a choice; it does not judge the accuracy on the ground. It works for any two horizontal systems pyproj knows, reads no table of this package, downloads nothing itself, and changes no setting.
+
+**One call, several answers.** Points can get different operations, so the result has `groups`: the points of a group have the same operation and the same diagnosis. Of more than 1,000 points a sample is asked, spread over the area, and `note` says so.
+
+The first status that fits counts. *Better* means a smaller stated accuracy; an unknown one counts as worse than any known one.
+
+| Status | When | Advice |
+|---|---|---|
+| `no_datum_change` | the operation has no datum transformation in it | `none` |
+| `better_installed` | a better operation with a grid is installed for this place, and is not the one in use | `name_the_operation`: a way to get it |
+| `grid_missing` | a better operation with a grid exists for this place, and a file it needs is not installed | `install_grid`: the file, its address, the command |
+| `grid_used` | the operation in use has a grid | `none` |
+| `grid_alternative` | an operation with a grid exists between the two systems, not better than the one in use | `choose_by_scope`: both scopes and stated accuracies, no recommendation |
+| `grid_to_related_system` | no operation with a grid is registered between the two systems here, but one is to a closely related system | `use_related_system` |
+| `no_grid_known` | none of these | `none` |
+| `undetermined` | pyproj does not settle it; the message gives the reason | `none` |
+
+Two flags stand beside the status. `ballpark`: PROJ treats the two datums as one, which can be 200 m off; the advice is then `avoid_ballpark`, before any other. `outside_area`: the area of use of the operation does not hold the points; where nothing else fits them either, the advice is `check_points`.
+
+**A way that is suggested has been run.** `way` is Python that gives another operation than the default. `check` ran it at your points, in your installation: at each of them it gave the operation the message names, not a ballpark one, with an area of use that holds the point. `allow_ballpark=False` by itself is never suggested, since it can lead to an operation made for another region.
+
+**WGS 84 and ETRS89 are two systems.** Many national grids lead to ETRS89, and PROJ applies the operation that EPSG registers for the pair it is asked for. So from Belgian Lambert 72 to EPSG:4326 it uses BD72 to WGS 84 (3), and to EPSG:4258 the national grid. The list of related systems has this one entry: EPSG:4326, and EPSG:3857 which is based on it, are related to EPSG:4258, on the ground of EPSG's own operation 1149, which states that the two coincide to within 1 m. The UTM zones on WGS 84 are not in it.
+
+**An area of use is a box.** That is how PROJ knows it, so near a border it holds places of the neighbour too. The message names the area ("for Germany - Hessen"): look whether it is yours. A file can also have a gap inside its box. Where the file is installed, `check` notices.
+
+**Installed** means that the file is on this machine. After `pyproj sync --file NAME`, start Python again: PROJ remembers in a running session that the file was not there. If you have switched on PROJ's network, PROJ reads the parts of a grid it needs by itself, while `check` runs as in any transformation; such a file has `installed` False and `read_by_proj` True.
+
+**With GeoPandas,** check first, then `to_crs`. It builds its Transformer with the default settings and takes no `area_of_interest`, so where the default is a ballpark operation, go in two calls, through the system in between:
+
+```python
+import geopandas as gpd
+from gridbound import check
+
+# Melbourne, AGD66 / AMG zone 55, to GDA2020 / MGA zone 55
+old = gpd.GeoDataFrame(geometry=gpd.points_from_xy([320422.17], [5813290.67]), crs=20255)
+r = check(old.crs, 7855, old.get_coordinates())
+r.groups[0].advice               # "avoid_ballpark"
+r.groups[0].way_gives.name       # "AGD66 to GDA94 (4) + GDA94 to GDA2020 (1)"
+
+new = old.to_crs(4283).to_crs(7855)  # through GDA94, EPSG:4283
+```
+
+Here `old.to_crs(7855)` in one call ends 204.86 m away from that. Each of the two steps can be checked in the same way.
+
+**Not covered:** compound systems, which carry heights; transformations that depend on time; software other than pyproj.
+
 ## The rounding of areas
 
 The area bound concerns exact areas. It bounds the difference between two areas as numbers. A plain shoelace sum on projected coordinates has a rounding error of its own, and for a small polygon that is more than the bound. Measured: the area of a square in Iowa was off by 2.4e-4 m², and in [`tests/test_figures.py`](https://github.com/geospatial-machines/gridbound/blob/main/tests/test_figures.py) the rounding of a plain sum alone exceeds the bound for 95 of 200 squares of one square metre.
@@ -187,6 +251,7 @@ Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01
 | `direction_bound` | the bound for the direction from the first point to the second, in radians |
 | `area_bound` | the bound for the area of a polygon, in square metres |
 | `grid_order` | the grids an operation has a table against, in PROJ's ranking |
+| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, and what to do ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); not in 0.2.0 |
 
 ## Install from source, test, rebuild
 
@@ -199,7 +264,7 @@ pip install .
 # what the tests need
 pip install ".[test,mcp]"
 
-# the grids they compare with, into ../data, where they look: 165 MB
+# the grids they compare with, into ../data, where they look: 166 MB
 python tools/fetch_grids.py ../data
 
 # without the grids, the tests that compare with PROJ are skipped

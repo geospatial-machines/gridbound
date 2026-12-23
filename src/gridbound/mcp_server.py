@@ -3,20 +3,25 @@
     pip install "gridbound[mcp]"
     gridbound-mcp                # or: python -m gridbound.mcp_server
 
-It holds no language model and calls none: every tool is one call of the library on the tables installed
-with it. Where there is no bound, the answer has `bound: null` and a `reason`, as in Python; no number is
-returned that the table does not support.
+It holds no language model and calls none: every tool is one call of the library, on the tables installed
+with it or, for check_transformation, on pyproj. Where there is no bound, the answer has `bound: null` and a
+`reason`, as in Python; no number is returned that the table does not support.
 """
 from __future__ import annotations
 
+import json
+
 from .cli import _result_dict
+
+LONGEST_ANSWER = 4000      # characters per group of points in an answer of check_transformation
 
 INSTRUCTIONS = (
     "gridbound gives upper bounds on what a coarse (gridless) datum transformation adds to a distance, a direction or an area, "
     "compared with the national grid transformation as PROJ applies it. The bound is relative to the grid, not to the ground. "
     "Where the grid is at hand, use the grid: it gives the exact answer. A result with bound null has a reason and must not be "
     "replaced by a guess. Coordinates are in the source projected system, easting first. Call list_operations first to see which "
-    "pairs of systems and which operations have a table."
+    "pairs of systems and which operations have a table. For any two systems, check_transformation says which operation pyproj uses "
+    "at given points, whether a grid is missing or not used, and what to do; it describes a choice and gives no metres."
 )
 
 
@@ -75,16 +80,37 @@ def grid_order(source_crs: str, target_crs: str, operation: str, table: str = "f
     return [dict(grid=g.name, grid_sha256=g.sha256) for g in gb.grid_order(_crs(source_crs), _crs(target_crs), _crs(operation), table=table)]
 
 
+def check_transformation(source_crs: str | int, target_crs: str | int, points: list[list[float]]) -> dict:
+    """Which operation pyproj uses from one system to the other at these points, whether a grid is missing or not
+    used, and what to do about it. It describes what `pyproj.Transformer.from_crs(source, target, always_xy=True)`
+    does with its default settings, in the environment of this server; QGIS, GDAL, or other options may choose
+    otherwise. It works for any two horizontal systems and reads no table.
+
+    A system is given as text or as a number: "EPSG:31370", "31370" or 31370. `points` are [x, y] in the source
+    system, easting or longitude first. The points of a group have the same operation and the same diagnosis:
+    `status`, the flags `ballpark` and `outside_area`, the `operation` in use, the `alternative` the status points
+    at with its grid files, an `advice` code, and a `message` that says it in words. `way` is Python that gives
+    another operation; it was run at these points. A stated accuracy is EPSG's figure for an operation, not something
+    measured at the points."""
+    from ._check import check
+    r = check(_crs(source_crs), _crs(target_crs), points)
+    for longest in (300, 150, 75, 40):                      # the longest texts give way first
+        d = r.as_dict(most_points=50, longest=longest)
+        if len(json.dumps(d, indent=2)) < LONGEST_ANSWER * max(len(r.groups), 1):
+            break
+    return d
+
+
 def _crs(s):
     s = str(s).strip()
     return int(s) if s.isdigit() else s
 
 
-TOOLS = (list_operations, distance_bound, direction_bound, area_bound, grid_order)
+TOOLS = (list_operations, distance_bound, direction_bound, area_bound, grid_order, check_transformation)
 
 
 def build_server():
-    """The server with its five tools. Works with version 1 of the MCP package (FastMCP) and version 2 (MCPServer)."""
+    """The server with its six tools. Works with version 1 of the MCP package (FastMCP) and version 2 (MCPServer)."""
     try:
         try:
             from mcp.server.mcpserver import MCPServer as Server

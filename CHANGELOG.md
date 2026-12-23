@@ -2,6 +2,15 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
+## 0.3.0 (in development, not published)
+
+No table changed, and no bound.
+
+- **New: `check`,** which operation pyproj uses between two systems at given points, whether a grid is missing or not used, and what to do. It describes the choice `Transformer.from_crs` makes with its default settings; it gives no metres and does not judge the accuracy on the ground. It works for any two horizontal systems pyproj knows and reads no table. A way it suggests to another operation has been run at the points first.
+- **WGS 84 and ETRS89 are two systems.** Where a national grid leads to ETRS89 and the points go to WGS 84, `check` names both operations, and EPSG's figure for how closely the two systems coincide.
+- **On the command line** `gridbound check SOURCE TARGET X Y [X Y ...] [--json]`, and in the MCP server the tool `check_transformation`, which takes a system as text or as a number. The other tools are as they were.
+- **Tests:** no test depends any more on what is in the user's own folder for PROJ's grids. `tools/fetch_grids.py` fetches one more grid.
+
 ## 0.2.0
 
 Prepared on 22 December 2026 as the first version for publication. **Against 0.2.0rc2, words and metadata changed, and one exit status of the rebuild. No table changed, and no result:** every table file is byte for byte the one of 0.2.0rc2.

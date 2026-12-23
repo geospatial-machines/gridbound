@@ -1,0 +1,654 @@
+"""check: which operation pyproj uses, whether a grid is missing or not used, and what to do.
+
+The outcomes for the table ROWS were written down before the code, from a separate look at pyproj; the cases after it
+from the registered operations in PROJ's database, before check was run on them. Where a first expectation did not hold,
+the test says what holds and why. Every test chooses the grid files PROJ can see; most see none and run everywhere."""
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import threading
+import warnings
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import numpy as np
+import pyproj
+import pytest
+from pyproj import CRS, Transformer
+from pyproj.crs import CoordinateOperation
+from pyproj.transformer import AreaOfInterest, TransformerGroup  # noqa: F401 (AreaOfInterest is in the ways that are run here)
+
+from gridbound import _check, check
+from gridbound.cli import main
+
+from conftest import GRID_DIR, have_grid, proj_path
+
+ROOT = Path(__file__).resolve().parent.parent
+# Before PROJ 9.8 a small area of interest does not make PROJ look for a system in between where an operation between the
+# two systems exists elsewhere. Seen on 9.5.1 and 9.8.1, the only two that pip installs with the versions tested.
+BEFORE_9_8 = tuple(int(v) for v in pyproj.proj_version_str.split(".")[:2]) < (9, 8)
+
+BE, NL, UK = "be_ign_bd72lb72_etrs89lb08.tif", "nl_nsgi_rdtrans2018.tif", "uk_os_OSTN15_NTv2_OSGBtoETRS.tif"
+A66, CONUS, CANADA = "au_icsm_A66_National_13_09_01.tif", "us_noaa_conus.tif", "ca_nrc_ntv2_0.tif"
+BW, GERMANY = "de_lgl_bw_BWTA2017.tif", "de_adv_BETA2007.tif"
+
+# longitude, latitude; the pair; status without a grid file; status with the files named after it
+ROWS = {
+    1: (4.4, 50.9, 31370, 3812, "grid_missing", "grid_used", [BE]),
+    2: (4.4, 50.9, 31370, 4258, "grid_missing", "grid_used", [BE]),
+    3: (4.4, 50.9, 31370, 4326, "grid_to_related_system", "grid_to_related_system", [BE]),
+    4: (4.4, 50.9, 31370, 3857, "grid_to_related_system", "grid_to_related_system", [BE]),
+    5: (5.1, 52.1, 28992, 25831, "grid_missing", "grid_used", [NL]),
+    6: (5.1, 52.1, 28992, 4326, "grid_to_related_system", "grid_to_related_system", [NL]),
+    7: (2.3, 48.8, 27572, 2154, "grid_missing", "grid_used", ["fr_ign_ntf_r93.tif"]),
+    8: (2.3, 48.8, 27572, 4326, "grid_to_related_system", "grid_to_related_system", ["fr_ign_ntf_r93.tif"]),
+    9: (7.4, 46.9, 21781, 2056, "grid_missing", "grid_used", ["ch_swisstopo_CHENyx06a.tif"]),
+    10: (7.4, 46.9, 21781, 4326, "grid_alternative", "grid_alternative", ["ch_swisstopo_CHENyx06_ETRS.tif"]),
+    11: (14.0, 47.8, 31287, 4326, "grid_to_related_system", "grid_to_related_system", ["at_bev_AT_GIS_GRID_2021_09_28.tif"]),
+    12: (-8.0, 39.7, 27493, 4326, "grid_to_related_system", "grid_to_related_system", ["pt_dgt_D73_ETRS89_geo.tif"]),
+    13: (-0.1, 51.5, 27700, 4326, "grid_missing", "grid_used", [UK]),
+    14: (9.1, 48.7, 31467, 25832, "grid_missing", "grid_used", [BW]),
+    15: (8.7, 50.6, 31467, 25832, "grid_missing", "grid_missing", [GERMANY]),                  # Hesse's own grid is not there
+    16: (-74.5, 40.2, 26718, 26918, "grid_missing", "grid_used", [CONUS]),
+    17: (144.96, -37.81, 20255, 7855, "grid_missing", "better_installed", [A66]),
+    18: (151.2, -33.87, 20256, 7856, "grid_missing", "grid_used", [A66]),
+    19: (144.96, -37.81, 28355, 7855, "grid_alternative", "grid_alternative", ["au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"]),
+    20: (4.4, 50.9, 3812, 25831, "no_datum_change", "no_datum_change", []),
+    21: (12.0, 42.0, 31370, 3812, "no_grid_known", "no_grid_known", [BE]),
+    22: (4.4, 50.9, 4258, 4326, "no_grid_known", "no_grid_known", []),
+}
+BALLPARK, OUTSIDE = {17}, {21}
+if BEFORE_9_8:
+    for _k in (17, 18):
+        ROWS[_k] = ROWS[_k][:4] + ("no_grid_known", "no_grid_known", [A66])
+    BALLPARK = {17, 18}
+ADVICE = {"no_datum_change": "none", "better_installed": "name_the_operation", "grid_missing": "install_grid", "grid_used": "none",
+          "grid_alternative": "choose_by_scope", "grid_to_related_system": "use_related_system", "no_grid_known": "none"}
+
+
+def at(code, lon, lat):
+    """A place in degrees from Greenwich as coordinates of a system, on its own datum."""
+    geo = {27572: 4275}.get(code) or CRS(code).geodetic_crs          # 27572 counts from Paris, in grads
+    return Transformer.from_crs(geo, code, always_xy=True).transform(lon, lat)
+
+
+def one(source, target, lon, lat):
+    r = check(source, target, at(source, lon, lat))
+    assert len(r.groups) == 1 and r.groups[0].points == (0,) and r.status == r.groups[0].status and r.points_asked == 1
+    return r.groups[0]
+
+
+def run_way(group, x, y):
+    """The way a group suggests, run as it is written: where it leads, and the operations it used."""
+    ops = []
+    for code in group.way:
+        t = eval(code, {"Transformer": Transformer, "AreaOfInterest": AreaOfInterest})
+        x, y = t.transform(x, y)
+        try:
+            ops.append(t.get_last_used_operation())
+        except pyproj.exceptions.ProjError:                   # a step that does nothing to the coordinates: pyproj does not call PROJ
+            ops.append(t)
+    return (x, y), ops
+
+
+def steps(op):
+    """The transformation steps of an operation: name and code, straight from pyproj."""
+    out = []
+    for s in op.operations:
+        if s.type_name != "Conversion":
+            i = s.to_json_dict().get("id") or {}
+            out.append((s.name, i.get("code"), s.has_ballpark_transformation))
+    return out
+
+
+# ----------------------------------------------------------------------------------------------------- the 22 rows
+@pytest.mark.parametrize("k", ROWS)
+def test_row_without_grid_files(k, only_grids):
+    only_grids()
+    lon, lat, a, b, status, _, files = ROWS[k]
+    g = one(a, b, lon, lat)
+    assert (g.status, g.ballpark, g.outside_area) == (status, k in BALLPARK, k in OUTSIDE)
+    assert g.advice == ("avoid_ballpark" if g.ballpark else "check_points" if g.outside_area else ADVICE[status])
+    assert g.message and not g.operation.uses_grid
+    alt = g.alternative
+    assert (alt is None) == (status in ("no_datum_change", "no_grid_known"))
+    if alt is not None:                                       # nothing is installed: the file, that it is missing, and its address
+        assert alt.uses_grid and all(not f.installed and not f.read_by_proj and f.url == "https://cdn.proj.org/" + f.name for f in alt.grids)
+        assert all(f"`pyproj sync --file {f.name}`" in g.message for f in alt.grids)
+        assert (alt.target_crs, alt.source_crs) == (("EPSG:4258", None) if status == "grid_to_related_system" else (None, None))
+
+
+@pytest.mark.parametrize("k", ROWS)
+def test_row_with_grid_files(k, only_grids):
+    lon, lat, a, b, _, status, files = ROWS[k]
+    only_grids(*files)
+    g = one(a, b, lon, lat)
+    assert (g.status, g.ballpark, g.outside_area) == (status, k in BALLPARK, k in OUTSIDE)
+    assert g.advice == ("avoid_ballpark" if g.ballpark else "check_points" if g.outside_area else ADVICE[status])
+    if status == "grid_used":
+        assert g.operation.uses_grid and [f.name for f in g.operation.grids] == files and all(f.installed for f in g.operation.grids)
+    if status in ("grid_to_related_system", "grid_alternative", "better_installed"):
+        assert [f.name for f in g.alternative.grids] == files and all(f.installed for f in g.alternative.grids) and "pyproj sync" not in g.message
+    if k == 15:                                               # the operation in use uses a grid itself, and a better one is missing
+        assert [f.name for f in g.operation.grids] == [GERMANY] and [f.name for f in g.alternative.grids] == ["de_hvbg_hessen_HeTA2010.tif"]
+
+
+def test_the_stated_accuracy_is_epsgs(only_grids):
+    """As it stands in the dataset PROJ has: 0 m for the Dutch grid in the newer ones, 0.001 m in older ones. A chain that EPSG
+    registers has a figure of its own, 1.5 m, and not the sum of its steps, 0.15 m and 2 m."""
+    only_grids()
+    assert one(28992, 25831, 5.1, 52.1).alternative.accuracy_m == CoordinateOperation.from_epsg(9282).accuracy
+    asker = _check._Asker(CRS(4267), CRS(4326), np.array([[-122.9, 46.5]]))
+    chain = next(c.op for c in asker.listed((-122.901, 46.499, -122.899, 46.501)) if c.op.codes == ("EPSG:1241", "EPSG:1737"))
+    assert chain.accuracy == 1.5 == CoordinateOperation.from_epsg(8621).accuracy
+
+
+def test_what_is_reported_is_what_pyproj_did(only_grids):
+    """The operation in use, read here from pyproj without the code under test."""
+    only_grids()
+    for k, (lon, lat, a, b, *_) in ROWS.items():
+        x, y = at(a, lon, lat)
+        t = Transformer.from_crs(a, b, always_xy=True)
+        t.transform(x, y)
+        try:
+            u = t.get_last_used_operation()
+        except pyproj.exceptions.ProjError:                   # 4258 to 4326 does nothing to the coordinates, and pyproj does not call PROJ
+            u = t
+            assert k == 22
+        op = check(a, b, (x, y)).groups[0].operation
+        assert op.accuracy_m == (None if u.accuracy < 0 else pytest.approx(u.accuracy)), k
+        real = steps(u)
+        assert op.codes == tuple(f"EPSG:{c}" for _, c, _ in real if c), k
+        assert op.name == " + ".join(n for n, _, _ in real) or not real, k
+
+
+# --------------------------------------------------------------------------------------------- a way that holds
+TRAP = {"Melbourne": (144.96, -37.81, 20255, 7855), "Hobart": (147.33, -42.88, 20255, 7855), "Sydney": (151.2, -33.87, 20256, 7856),
+        "Brisbane": (153.03, -27.47, 20256, 7856), "Canberra": (149.13, -35.28, 20255, 7855)}
+
+
+@pytest.mark.parametrize("files", [[], [A66]], ids=["without", "with"])
+@pytest.mark.parametrize("place", TRAP)
+def test_the_way_check_suggests_gives_the_operation_it_names(place, files, only_grids):
+    """AGD66 to GDA2020: the only operation between the two is for the Australian Capital Territory. Elsewhere PROJ's default
+    is a ballpark operation (on 9.5.1 at all four other places), or a route through GDA94."""
+    only_grids(*files)
+    lon, lat, a, b = TRAP[place]
+    x, y = at(a, lon, lat)
+    g = one(a, b, lon, lat)
+    via = Transformer.from_crs(4283, b, always_xy=True).transform(*Transformer.from_crs(a, 4283, always_xy=True).transform(x, y))
+    default = Transformer.from_crs(a, b, always_xy=True).transform(x, y)
+    assert g.ballpark == (place in ("Melbourne", "Hobart") or (BEFORE_9_8 and place != "Canberra"))
+    if not g.ballpark:
+        assert g.way is None and math.dist(default, via) < 0.1
+        if place == "Canberra":
+            assert g.operation.codes == ("EPSG:9185",) and not g.outside_area and g.status == "no_grid_known"
+        return
+    assert g.advice == "avoid_ballpark" and math.dist(default, via) > 190
+    assert len(g.way) == (2 if BEFORE_9_8 else 1) and all(code in g.message for code in g.way)
+    there, ops = run_way(g, x, y)
+    real = [s for op in ops for s in steps(op)]
+    assert [n for n, _, _ in real] == g.way_gives.name.split(" + ") and tuple(f"EPSG:{c}" for _, c, _ in real) == g.way_gives.codes
+    assert g.way_gives.name in g.message and not any(ballpark for _, _, ballpark in real)
+    assert all(o.area_of_use.west <= lon <= o.area_of_use.east and o.area_of_use.south <= lat <= o.area_of_use.north for o in ops)
+    assert math.dist(there, via) < 0.01
+    assert g.way_gives.uses_grid == bool(files) and "allow_ballpark" not in g.message
+
+
+def test_allow_ballpark_by_itself_is_not_a_way(only_grids):
+    """At Melbourne it leads to the operation of the Capital Territory, whose area of use does not hold the place."""
+    only_grids()
+    x, y = at(20255, 144.96, -37.81)
+    t = Transformer.from_crs(20255, 7855, always_xy=True, allow_ballpark=False)
+    t.transform(x, y)
+    op = _check._Op(t.get_last_used_operation())
+    assert op.codes == ("EPSG:9185",) and op.accuracy == 0.05 and not op.ballpark
+    assert not op.holds(144.96, -37.81) and op.holds(149.13, -35.28)
+    asker = _check._Asker(CRS(20255), CRS(7855), np.array([[x, y]]))
+    assert _check._passes(asker, t, (asker.source, asker.target), np.array([0]), asker.xy) is None
+    assert _check._Op(_default(20255, 7855, x, y)).box == (-180.0, -90.0, 180.0, 90.0)       # the ballpark one: only its flag tells
+
+
+def _default(a, b, x, y):
+    t = Transformer.from_crs(a, b, always_xy=True)
+    t.transform(x, y)
+    return t.get_last_used_operation()
+
+
+def test_at_sea_in_two_steps_or_one(only_grids):
+    """ED50 to ETRS89 in the North Sea: operations between the two exist for the countries around, none for this place."""
+    only_grids()
+    x, y = at(23031, 3.0, 56.0)
+    g = one(23031, 25831, 3.0, 56.0)
+    assert (g.status, g.ballpark, g.outside_area, g.advice) == ("no_grid_known", True, False, "avoid_ballpark")
+    _, ops = run_way(g, x, y)
+    assert g.way_gives.codes == tuple(f"EPSG:{c}" for op in ops for _, c, _ in steps(op)) and g.way_gives.codes[-1] == "EPSG:1149"
+    # PROJ sets operations for offshore areas behind others, so in two steps it takes one stated at 6 m, not the one stated at 1 m
+    assert g.way_gives.accuracy_m == (7.0 if BEFORE_9_8 else 2.0)
+
+
+def test_off_angola(only_grids):
+    """The one place of 1,168 where PROJ takes a ballpark operation and lists a proper one, for an offshore area."""
+    only_grids()
+    g = one(4220, 4326, 11.93, -9.4)
+    _, ops = run_way(g, 11.93, -9.4)
+    assert g.ballpark and len(g.way) == (2 if BEFORE_9_8 else 1)
+    assert g.way_gives.name == "Camacupa 1948 to RSAO13 (1) + RSAO13 to WGS 84 (1)" == " + ".join(n for op in ops for n, _, _ in steps(op))
+
+
+def test_the_second_way_is_tried_before_two_steps(only_grids, monkeypatch):
+    """A small area together with allow_ballpark=False. In 5,284 checks it never was the first that passed, so the first is taken
+    away here: with an area alone, the default Transformer is given. On PROJ 9.5.1 the two options together make no Transformer
+    at this place, and two steps follow."""
+    only_grids()
+    real, asked = Transformer.from_crs, []
+
+    def without_the_first(a, b, *args, **options):
+        asked.append(sorted(options))
+        return real(a, b, always_xy=True) if set(options) == {"always_xy", "area_of_interest"} else real(a, b, *args, **options)
+
+    monkeypatch.setattr(pyproj.Transformer, "from_crs", staticmethod(without_the_first))
+    x, y = at(20255, 144.96, -37.81)
+    asked.clear()
+    g = check(20255, 7855, (x, y)).groups[0]
+    monkeypatch.undo()
+    only_grids()
+    assert [o for o in asked if "area_of_interest" in o] == [["always_xy", "area_of_interest"], ["allow_ballpark", "always_xy", "area_of_interest"]]
+    if BEFORE_9_8:
+        assert len(g.way) == 2 and "allow_ballpark" not in g.message
+    else:
+        assert len(g.way) == 1 and "area_of_interest=AreaOfInterest(" in g.way[0] and g.way[0].endswith(", allow_ballpark=False)") and g.way[0] in g.message
+    _, ops = run_way(g, x, y)
+    assert g.way_gives.name == "AGD66 to GDA94 (4) + GDA94 to GDA2020 (1)" == " + ".join(n for op in ops for n, _, _ in steps(op))
+
+
+def test_where_a_missing_grid_is_the_way_out(only_grids):
+    """WGS 84 to ATS77 in New Brunswick: the operation PROJ would take by default needs a file, and nothing else is found. PROJ is
+    left with an operation that does nothing, among several; pyproj then does not describe it, and the group does."""
+    only_grids()
+    g = one(4326, 4122, -66.375, 46.315)
+    assert (g.status, g.ballpark, g.advice, g.way) == ("grid_missing", True, "avoid_ballpark", None)
+    assert g.operation.name == "Ballpark geographic offset from WGS 84 to ATS77"
+    assert "among the operations it takes by default" in g.message and g.message.endswith("Without that file check found no other way in this version of PROJ.")
+    assert f"`pyproj sync --file {g.alternative.grids[0].name}`" in g.message
+
+
+def test_a_better_operation_that_is_installed_is_named_with_a_way(only_grids, monkeypatch):
+    """Among PROJ's own choices I found no such case but with a ballpark operation. Here one is put together: the default
+    Transformer is given the coarse Belgian operation, with the grid installed."""
+    only_grids(BE)
+    real = Transformer.from_crs
+
+    def coarse(a, b, *args, **options):
+        if options == {"always_xy": True} and CRS(b).to_epsg() == 3812:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                return next(t for t in TransformerGroup(a, b, always_xy=True).transformers if t.accuracy == 0.2)
+        return real(a, b, *args, **options)
+
+    monkeypatch.setattr(pyproj.Transformer, "from_crs", staticmethod(coarse))
+    g = one(31370, 3812, 4.4, 50.9)
+    assert (g.status, g.advice, g.ballpark) == ("better_installed", "name_the_operation", False)
+    assert g.operation.codes == ("EPSG:15928",) and g.alternative.codes == ("EPSG:8369",) == g.way_gives.codes
+    assert len(g.way) == 1 and g.way[0] in g.message and f"the grid {BE} is at hand" in g.message
+
+
+# ------------------------------------------------------------------------------------------------- my own cases
+def test_the_other_direction(only_grids):
+    only_grids()
+    g = one(4326, 31370, 4.4, 50.9)
+    assert (g.status, g.advice) == ("grid_to_related_system", "use_related_system")
+    assert g.operation.codes == ("EPSG:15929",) and g.operation.name == "Inverse of BD72 to WGS 84 (3)"
+    assert g.alternative.codes == ("EPSG:8369",) and (g.alternative.source_crs, g.alternative.target_crs) == ("EPSG:4258", None)
+    assert "To use the grid, transform from EPSG:4258." in g.message
+
+
+def test_two_places_two_operations(only_grids):
+    """ED50 to ETRS89 at Madrid and Paris. Of the two Spanish grid operations stated at 0.2 m, PROJ gives an address for the
+    file of one: that one is named."""
+    only_grids()
+    r = check(4230, 4258, [(-3.7, 40.4), (2.35, 48.86)])
+    madrid, paris = r.groups
+    assert r.status == "mixed" and (madrid.points, paris.points) == ((0,), (1,))
+    assert (madrid.status, madrid.operation.codes, madrid.alternative.codes) == ("grid_missing", ("EPSG:1632",), ("EPSG:15932",))
+    assert (paris.status, paris.operation.codes, paris.alternative, paris.advice) == ("no_grid_known", ("EPSG:1650",), None, "none")
+
+
+def test_an_area_of_use_across_the_180th_meridian(only_grids):
+    only_grids()
+    g = one(3460, 4326, 178.44, -18.14)                       # Fiji: 176.81 E to 178.15 W
+    assert (g.status, g.outside_area, g.operation.codes) == ("no_grid_known", False, ("EPSG:15876",))
+    assert not one(3460, 4326, -179.5, -17.0).outside_area and one(3460, 4326, 170.0, -18.0).outside_area
+    g = one(4272, 4167, 174.78, -41.29)                       # Wellington
+    assert (g.status, g.operation.codes, g.alternative.codes) == ("grid_missing", ("EPSG:1701",), ("EPSG:1568",))
+
+
+def test_latitude_and_longitude_exchanged(only_grids):
+    only_grids()
+    g = check(4326, 31370, (50.9, 4.4)).groups[0]
+    assert (g.status, g.outside_area, g.advice) == ("no_grid_known", True, "check_points")
+    assert "longitude 50.9, latitude 4.4" in g.message and "(Belgium - onshore)" in g.message
+
+
+def test_a_grid_without_an_address(only_grids):
+    """Monte Mario to RDN2008 at Rome: PROJ does not have the file in its collection."""
+    only_grids()
+    g = one(3004, 7792, 12.5, 41.9)
+    assert (g.status, g.advice, g.alternative.codes) == ("grid_missing", "install_grid", ("EPSG:9734",))
+    assert [f.url for f in g.alternative.grids] == [None] and "gives no address" in g.message and "pyproj sync" not in g.message
+
+
+def test_the_list_of_related_systems_is_as_short_as_it_says(only_grids):
+    """WGS 84 in any spelling and Web Mercator are in it; a UTM zone on WGS 84 is not, and neither is the other way round."""
+    only_grids()
+    for target in (4326, "OGC:CRS84", "WGS84", CRS(4326).to_wkt("WKT1_ESRI"), 3857, "ESRI:102100"):
+        assert one(31370, target, 4.4, 50.9).status == "grid_to_related_system", target
+    assert one(31370, 32631, 4.4, 50.9).status == "no_grid_known"
+    assert one(4326, 3857, 4.4, 50.9).status == "no_datum_change"
+
+
+def test_the_ground_of_the_related_systems_is_in_epsgs_own_data():
+    for entry in _check.RELATED:
+        op = CoordinateOperation.from_authority(*entry["ground"].split(":"))
+        j = op.to_json_dict()
+        assert op.name == entry["ground_name"] and op.accuracy == entry["coincide_m"] == 1.0 and all(p.value == 0 for p in op.params)
+        assert (j["source_crs"]["name"], j["target_crs"]["name"]) == (entry["related_name"], entry["asked_datum"])
+        assert CRS(entry["related"]).name == entry["related_name"] and all(CRS(c).geodetic_crs.name == entry["asked_datum"] for c in entry["asked"])
+
+
+GERMAN = {"Stuttgart": (9.18, 48.78), "Freiburg": (7.85, 48.00), "Frankfurt": (8.68, 50.11), "Wuerzburg": (9.93, 49.79), "Kassel": (9.49, 51.31),
+          "Hanover": (9.73, 52.37), "Hamburg": (9.99, 53.55)}
+
+
+def test_a_cloud_over_several_states(only_grids):
+    """One operation in use can have two different better ones, so a group is an operation and a diagnosis. Hanover is 3 km
+    north of the area of use of the operation PROJ takes there: PROJ compares with a box in projected coordinates."""
+    only_grids()
+    points = [at(31467, *p) for p in GERMAN.values()]
+    r = check(31467, 25832, points)
+    got = [([list(GERMAN)[i] for i in g.points], g.operation.codes[0], g.alternative.codes[0], g.outside_area) for g in r.groups]
+    assert got == [(["Stuttgart", "Freiburg"], "EPSG:1778", "EPSG:9338", False), (["Frankfurt", "Wuerzburg"], "EPSG:1778", "EPSG:9940", False),
+                   (["Kassel"], "EPSG:1779", "EPSG:9940", False), (["Hanover"], "EPSG:1779", "EPSG:15948", True),
+                   (["Hamburg"], "EPSG:1780", "EPSG:15948", False)]
+    assert r.status == "grid_missing" and all(g.advice == "install_grid" for g in r.groups)
+    assert "for Germany - Hessen" in r.groups[1].message       # a box holds places beyond the border: the name says whose grid it is
+
+
+@pytest.mark.parametrize("a, b, box, files", [(31467, 25832, (7.6, 47.6, 10.4, 54.8), [BW, GERMANY]), (31467, 4326, (7.6, 47.6, 10.4, 54.8), []),
+                                              (20255, 7855, (144.0, -43.0, 150.0, -34.0), []), (4230, 4326, (-9.0, 36.0, 5.0, 52.0), [])])
+def test_a_cloud_is_answered_as_every_point_by_itself(a, b, box, files, only_grids, monkeypatch):
+    only_grids(*files)
+    monkeypatch.setattr(_check, "_find_way", lambda asker, idx, wanted: [(idx, None)])          # slow, and tested above
+    rng = np.random.default_rng(20)
+    p = np.column_stack(at(a, rng.uniform(box[0], box[2], 60), rng.uniform(box[1], box[3], 60)))
+    say = lambda g: (g.status, g.operation, g.alternative, g.ballpark, g.outside_area)
+    cloud = {i: say(g) for g in check(a, b, p).groups for i in g.points}
+    assert sorted(cloud) == list(range(60)) and all(cloud[i] == say(check(a, b, p[i]).groups[0]) for i in range(60))
+
+
+def test_a_file_with_a_gap_is_not_better(only_grids):
+    """NAD27 to NAD83 in Montana with the Canadian file alone: the box of its operation reaches south to 40 N, the file does
+    not. PROJ is then left with a ballpark operation, and the installed grid is no help here. Without any file PROJ goes
+    through WGS 84."""
+    only_grids()
+    g = one(26712, 26912, -111.5, 45.26)
+    assert (g.status, g.ballpark, g.operation.codes) == ("grid_missing", False, ("EPSG:1175", "EPSG:1188"))
+    only_grids(CANADA)
+    g = one(26712, 26912, -111.5, 45.26)
+    assert (g.status, g.ballpark, g.advice) == ("grid_missing", True, "avoid_ballpark")
+    assert CANADA not in [f.name for f in g.alternative.grids] and g.alternative.accuracy_m == 0.15
+
+
+# ------------------------------------------------------------------------------------------------ points and systems
+def test_no_points_and_points_that_are_none(only_grids):
+    only_grids()
+    r = check(31370, 3812, [])
+    assert (r.status, r.groups, r.points_given, r.reason) == ("undetermined", (), 0, "no points were given")
+    good, nan = at(31370, 4.4, 50.9), float("nan")
+    r = check(31370, 3812, [good, (nan, 176568.0), (152287.0, float("inf"))])
+    assert r.status == "mixed" and [(g.points, g.status) for g in r.groups] == [((0,), "grid_missing"), ((1, 2), "undetermined")]
+    assert r.groups[1].message == "A coordinate is not finite." and r.groups[1].operation is None
+    r = check(31370, 3812, [(nan, nan)])
+    assert r.status == "undetermined" and "not finite" in r.reason
+    for wrong in ((1.0, 2.0, 3.0), [(1.0, 2.0, 3.0)], [1.0], [[[1.0, 2.0]]]):
+        with pytest.raises(ValueError, match="points must be"):
+            check(31370, 3812, wrong)
+
+
+def test_a_large_input_is_sampled_and_the_result_says_so(only_grids):
+    only_grids()
+    rng = np.random.default_rng(3)
+    p = np.column_stack(at(31370, rng.uniform(3.0, 5.6, 5000), rng.uniform(50.2, 51.2, 5000)))
+    far = at(31370, 12.0, 42.0)
+    p[4321] = far                                             # one point far away does not get lost in a sample that is spread out
+    r = check(31370, 3812, p)
+    assert (r.points_given, r.points_asked) == (5000, 1000) and "1,000 of the 5,000 points were asked" in r.note and r.note in str(r)
+    assert sorted((len(g.points), g.outside_area) for g in r.groups) == [(1, True), (999, False)] and (4321,) in [g.points for g in r.groups]
+    chosen = np.array(sorted(i for g in r.groups for i in g.points))
+    assert {int(np.argmin(p[:, 0])), int(np.argmax(p[:, 0])), int(np.argmin(p[:, 1])), int(np.argmax(p[:, 1]))} <= set(chosen.tolist())
+    assert check(31370, 3812, p[:1000]).note is None
+    same = check(31370, 3812, np.tile(p[0], (3000, 1)))        # all at one place
+    assert same.points_asked == 1000 and len(same.groups) == 1
+
+
+def test_a_system_in_every_form_pyproj_takes(only_grids):
+    only_grids()
+    p = at(31370, 4.4, 50.9)
+    first = check(31370, 3812, p)
+    assert (first.source_crs, first.target_crs) == ("EPSG:31370", "EPSG:3812")
+    for source in ("31370", " EPSG:31370 ", "epsg:31370", CRS(31370), np.int64(31370)):
+        assert check(source, "3812", p).groups == first.groups
+    r = check(CRS(31370).to_wkt(), 3812, p)                    # no code: the way and the name have to do without
+    assert r.groups[0].operation == first.groups[0].operation and r.source_crs == "BD72 / Belgian Lambert 72"
+    x, y = at(20255, 144.96, -37.81)
+    assert "Transformer.from_crs(source_crs, \"EPSG:7855\"" in " ".join(check(CRS(20255).to_wkt(), 7855, (x, y)).groups[0].way) or BEFORE_9_8
+
+
+@pytest.mark.parametrize("a, b, why", [(31370, 99999, "pyproj does not know the system EPSG:99999"), ("nonsense", 3812, "does not know the system nonsense"),
+                                       (4326, "IAU_2015:30100", "do not belong to the same celestial body (Earth vs Moon)"),
+                                       (7415, 4326, "ask with its horizontal part, EPSG:28992"), (4326, 5709, "system with heights"),
+                                       (4978, 4326, "geocentric system")])
+def test_what_cannot_be_settled_is_said(a, b, why, only_grids):
+    only_grids()
+    r = check(a, b, [(4.4, 50.9), (4.5, 50.9)])
+    assert r.status == "undetermined" and why in r.reason and [g.points for g in r.groups] == [(0, 1)] and r.points_asked == 0
+    assert r.groups[0].advice == "none" and why in r.groups[0].message and r.groups[0].operation is None
+
+
+def test_a_step_that_changes_nothing_is_no_datum_change(only_grids):
+    """PROJ writes a step of the type of a transformation between a system and its 3D form, with every parameter zero."""
+    only_grids()
+    for a, b in ((4326, 4979), (4326, 4326), (4258, 4937)):
+        assert one(a, b, 4.4, 50.9).status == "no_datum_change"
+    assert one(4326, 9057, 4.4, 50.9).status == "no_grid_known"                 # zero parameters too, but registered, and stated at 2 m
+    assert one("+proj=longlat +ellps=intl", 4326, 4.4, 50.9).ballpark
+    g = one("+proj=longlat +ellps=intl +towgs84=-106.8686,52.2978,-103.7239,-0.3366,0.457,-1.8422,-1.2747", 4326, 4.4, 50.9)
+    assert (g.status, g.operation.accuracy_m, g.operation.codes, g.outside_area) == ("no_grid_known", None, (), False)
+    assert g.operation.area in (None, "World") and "without a stated accuracy" in g.message       # PROJ 9.8.1 gives no area, 9.5.1 the world
+
+
+# -------------------------------------------------------------------------------------- what check leaves as it was
+def test_nothing_is_changed_and_no_table_is_read(only_grids, monkeypatch):
+    from gridbound import _query, _table
+    only_grids()
+    forbidden = lambda *a, **k: pytest.fail("check reads a table")
+    for module, name in ((_table, "read_header"), (_table, "Table"), (_query, "_get_index")):
+        monkeypatch.setattr(module, name, forbidden)
+    monkeypatch.setattr(pyproj.network, "set_network_enabled", lambda *a: pytest.fail("check switches the network"))
+    before = pyproj.network.is_network_enabled(), pyproj.datadir.get_data_dir(), list(warnings.filters)
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        for k in (1, 3, 16, 17):
+            lon, lat, a, b, *_ = ROWS[k]
+            one(a, b, lon, lat)
+    assert not seen and before == (pyproj.network.is_network_enabled(), pyproj.datadir.get_data_dir(), list(warnings.filters))
+
+
+def test_a_new_file_is_seen_after_a_new_start(only_grids):
+    """The messages say to start Python again once a file is fetched: a running session does not look for it a second time.
+    Pointing pyproj at its data folder again has the effect of a new start."""
+    only_grids(BE)
+    path = pyproj.datadir.get_data_dir()
+    folder = Path(path.split(os.pathsep)[-1])
+    os.rename(folder / BE, folder / "aside")
+    assert one(31370, 3812, 4.4, 50.9).status == "grid_missing"
+    os.rename(folder / "aside", folder / BE)
+    g = one(31370, 3812, 4.4, 50.9)
+    assert g.status == "grid_missing" and "start Python again" in g.message
+    pyproj.datadir.set_data_dir(path)
+    assert one(31370, 3812, 4.4, 50.9).status == "grid_used"
+
+
+# ------------------------------------------------------------------------------------------ PROJ's network switched on
+def elsewhere(tmp_path, endpoint, grids=(), **more):
+    """check in a process of its own, with PROJ's network on and its server at an address on this machine."""
+    path = proj_path(tmp_path / "proj", grids)
+    code = ("import json, sys, pyproj; from pyproj import Transformer, CRS; pyproj.datadir.set_data_dir(sys.argv[1]); from gridbound import check\n"
+            "out = {}\n"
+            "for a, b, lon, lat in json.loads(sys.argv[2]):\n"
+            "    r = check(a, b, Transformer.from_crs(CRS(a).geodetic_crs, a, always_xy=True).transform(lon, lat))\n"
+            "    out[f'{a} {b}'] = r.as_dict()\n"
+            "print(json.dumps(out))")
+    pairs = [(31370, 3812, 4.4, 50.9), (31370, 4326, 4.4, 50.9)]
+    env = {**os.environ, "PROJ_NETWORK_ENDPOINT": endpoint, "PROJ_USER_WRITABLE_DIRECTORY": str(tmp_path / "user"), "PYTHONPATH": str(ROOT / "src"), **more}
+    (tmp_path / "user").mkdir()
+    done = subprocess.run([sys.executable, "-c", code, path, json.dumps(pairs)], capture_output=True, text=True, timeout=120, env=env)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def test_network_on_and_no_answer(tmp_path):
+    """The server is a closed port on this machine. PROJ then gives no coordinates by the grid operation it chose; a grid it
+    cannot read is not taken for one with a gap."""
+    out = elsewhere(tmp_path, "http://127.0.0.1:9", PROJ_NETWORK="ON")
+    r = out["31370 3812"]
+    assert r["network_on"] and r["status"] == "undetermined" and "network is on, and it got no answer" in r["reason"]
+    g = out["31370 4326"]["groups"][0]
+    assert g["status"] == "grid_to_related_system" and g["alternative"]["grids"][0]["installed"] is False and "pyproj sync" in g["message"]
+
+
+def test_network_on_and_a_server_with_the_grid(tmp_path):
+    """The grid is not on this machine's PROJ path, and PROJ reads parts of it from a server: here, one in this process."""
+    if not have_grid(BE):
+        pytest.skip("grid file not present")
+    data = (GRID_DIR / BE).read_bytes()
+
+    class Server(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            m = re.fullmatch(r"bytes=(\d+)-(\d+)", self.headers.get("Range", ""))
+            found = self.path == "/" + BE and m is not None
+            lo, hi = (int(m[1]), min(int(m[2]), len(data) - 1)) if found else (0, -1)
+            self.send_response(206 if found else 404)
+            self.send_header("Content-Length", str(hi - lo + 1))
+            self.send_header("Content-Range", f"bytes {lo}-{hi}/{len(data)}")
+            self.end_headers()
+            self.wfile.write(data[lo:hi + 1])
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        out = elsewhere(tmp_path, f"http://127.0.0.1:{server.server_port}", PROJ_NETWORK="ON")
+    finally:
+        server.shutdown()
+        server.server_close()
+    g = out["31370 3812"]["groups"][0]
+    assert g["status"] == "grid_used" and g["operation"]["codes"] == ["EPSG:8369"] and g["advice"] == "none"
+    assert [(f["name"], f["installed"], f["read_by_proj"]) for f in g["operation"]["grids"]] == [(BE, False, True)]
+    assert "PROJ reads the parts of the file it needs by itself" in g["message"]
+
+
+def test_only_the_best_operation(tmp_path):
+    """PROJ_ONLY_BEST_DEFAULT asks PROJ for its best operation or nothing. PROJ 9.5.1 as pyproj 3.7 uses it does not act on it."""
+    r = elsewhere(tmp_path, "https://cdn.proj.org", PROJ_NETWORK="OFF", PROJ_ONLY_BEST_DEFAULT="ON")["31370 3812"]
+    assert not r["network_on"]
+    if BEFORE_9_8:
+        assert r["status"] == "grid_missing"
+    else:
+        assert r["status"] == "undetermined" and "only_best" in r["reason"] and BE in r["reason"]
+
+
+# ------------------------------------------------------------------------------------------------------- in words
+def test_the_message_for_belgium_to_wgs_84(only_grids):
+    """Word for word. It names the grid operation and does not call the grid national: check cannot know whether one is."""
+    only_grids(BE)
+    assert one(31370, 4326, 4.4, 50.9).message == (
+        "PROJ uses BD72 to WGS 84 (3), an operation EPSG registers from BD72 to WGS 84, stated at 1 m. For this place EPSG registers no operation with "
+        "a grid to WGS 84. A grid operation, BD72 to ETRS89 (3), leads to ETRS89 (EPSG:4258), stated at 0.01 m. WGS 84 and ETRS89 are two systems; EPSG "
+        "states that they coincide to within 1 m. To use the grid, transform to EPSG:4258.")
+
+
+def test_scopes_are_given_and_nothing_is_recommended(only_grids):
+    only_grids()
+    g = one(28355, 7855, 144.96, -37.81)
+    assert g.operation.codes == ("EPSG:8048",) and g.alternative.codes == ("EPSG:8447",)     # of two grid operations at 0.05 m, the one with another scope
+    assert g.operation.scope in g.message and g.alternative.scope in g.message and "0.01 m" in g.message and "0.05 m" in g.message
+    assert "depends on where the coordinates come from" in g.message
+    g = one(21781, 4326, 7.4, 46.9)                            # one scope for both: it does not tell them apart, and the message says so
+    assert g.operation.scope == g.alternative.scope and g.message.count(g.operation.scope) == 1 and "Neither the scope nor the stated accuracy" in g.message
+
+
+FORBIDDEN = re.compile(r"\b(error|errors|wrong|wrongly|bug|bugs|fault|faults|faulty|fails|failed|failure|ignores|ignored|overlooks|overlooked|skips|skipped|"
+                       r"silently|shortcoming|shortcomings)\b", re.I)
+
+
+def section(text, heading):
+    """One section of a document, from its heading to the next of the same level."""
+    level = heading.split(" ")[0]
+    start = text.index("\n" + heading) + 1
+    end = re.search(rf"\n{level} ", text[start + len(heading):])
+    return text[start:start + len(heading) + end.start()] if end else text[start:]
+
+
+def test_the_words_about_proj_pyproj_and_epsg(only_grids):
+    """WGS 84 and ETRS89 are two systems, and PROJ applies an operation that EPSG registers for the pair it is asked for. No
+    message, docstring or document calls that a mistake."""
+    from gridbound import mcp_server
+    read = dict(_check.TEXTS)
+    read.update({"check": check.__doc__, "module": _check.__doc__, "mcp": mcp_server.check_transformation.__doc__, "instructions": mcp_server.INSTRUCTIONS})
+    read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile)})
+    read["USE.md"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
+    read["CHANGELOG.md"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), "## 0.3.0")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    read["README.md"] = readme[:readme.index("distance_bound")]
+    only_grids()
+    for k, (lon, lat, a, b, *_) in ROWS.items():               # and as they come out, with the names EPSG gives
+        read[f"row {k}"] = one(a, b, lon, lat).message
+    assert len(read) > 80
+    for name, text in read.items():
+        assert not FORBIDDEN.search(text), (name, FORBIDDEN.search(text)[0], text[:200])
+    assert "check(" in read["README.md"] and "to_crs" in read["USE.md"]
+
+
+# --------------------------------------------------------------------------------------------- the command line
+def run(capsys, *argv):
+    code = main(["check", *map(str, argv)])
+    return code, capsys.readouterr().out
+
+
+def test_the_command_line(only_grids, capsys):
+    only_grids()
+    x, y = at(31370, 4.4, 50.9)
+    code, out = run(capsys, 31370, 3812, x, y)
+    r = check(31370, 3812, (x, y))
+    assert code == 0 and out == f"{r}\n" and out.startswith("grid_missing; advice: install_grid\n") and r.groups[0].message in out and "network off" in out
+    code, out = run(capsys, "EPSG:31370", "3812", x, y, *at(31370, 12.0, 42.0), "--json")
+    d = json.loads(out)
+    assert code == 0 and d["status"] == "mixed" and d == json.loads(json.dumps(check(31370, 3812, [(x, y), at(31370, 12.0, 42.0)]).as_dict()))
+    assert [g["points_in_group"] for g in d["groups"]] == [1, 1]
+    code, out = run(capsys, 4267, 4269, -100, 40)               # a negative coordinate is not an option
+    assert code == 0 and "NAD27 to NAD83" in out
+    code, out = run(capsys, 31370, 99999, 1, 2)
+    assert code == 1 and out.startswith("undetermined\n  pyproj does not know the system EPSG:99999.")
+    code, out = run(capsys, 31370, 3812, "nan", 2, "--json")
+    assert code == 1 and json.loads(out)["status"] == "undetermined"
+    with pytest.raises(SystemExit) as e:
+        main(["check", "31370", "3812", "1", "2", "3"])
+    assert e.value.code == 2 and "x y pairs" in capsys.readouterr().err

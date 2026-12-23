@@ -2,10 +2,11 @@
 
     python tools/fetch_grids.py ../data        # into ../data/proj and ../data/naturalearth, where the tests look
 
-Every file is checked by its hash. The hashes are those of src/gridbound/specs.json; the national German grid,
-which no table ships for and one test builds a table from, has its own below. A file that is there with the right
-hash is not fetched again. One that is damaged is fetched again. Where the server's file has another hash than
-expected the tool stops: the comparison would be with another edition of the grid.
+Every file is checked by its hash. The hashes are those of src/gridbound/specs.json. Two more grids have their own
+below: the national German one, which no table ships for and one test builds a table from, and the Swiss one from
+CH1903 to CH1903+, which a test of check needs. A file that is there with the right hash is not fetched again. One
+that is damaged is fetched again. Where the server's file has another hash than expected the tool stops: the
+comparison would be with another edition of the grid.
 """
 from __future__ import annotations
 
@@ -14,14 +15,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BETA2007 = ("https://cdn.proj.org/de_adv_BETA2007.tif", "46e681fcc7d022dde1db1f9d0a3426a9bfb1d4a151af69a81b3c30104c9388e2")
+FOR_TESTS = {"https://cdn.proj.org/de_adv_BETA2007.tif": "46e681fcc7d022dde1db1f9d0a3426a9bfb1d4a151af69a81b3c30104c9388e2",
+             "https://cdn.proj.org/ch_swisstopo_CHENyx06a.tif": "986d81da9445bdd4cbc3b5e36d8ccdad757d7e09246da68040dd21e53bdfbe40"}
 
 
 def wanted() -> list[tuple[str, str, str]]:
     """Folder, address and hash of every file."""
     specs = json.loads((ROOT / "src" / "gridbound" / "specs.json").read_text())
     grids = {r["grid"]["url"]: r["grid"]["sha256"] for r in specs["regions"]}
-    grids[BETA2007[0]] = BETA2007[1]
+    grids.update(FOR_TESTS)
     return [("proj", url, sha) for url, sha in sorted(grids.items())] + [("naturalearth", v["url"], v["sha256"]) for v in specs["natural_earth"].values()]
 
 

@@ -1,5 +1,6 @@
-"""The command line: gridbound bound | area | list | rebuild.
+"""The command line: gridbound check | bound | area | list | rebuild.
 
+    gridbound check 31370 3812 152287 176569
     gridbound bound 31370 3812 "BD72 to ETRS89 (2)" 105000 195000 105100 195000
     gridbound bound 31370 3812 15928 105000 195000 105100 195000 --direction
     gridbound area  31370 3812 15928 105000 195000 105100 195000 105100 195100 105000 195100
@@ -7,7 +8,8 @@
     gridbound rebuild --work /tmp/gridbound-rebuild
 
 Coordinates are in the source system, easting first. Where there is no bound, no number is printed: the
-reason is, and the exit status is 1.
+reason is, and the exit status is 1. `check` ends with 0 where it has a diagnosis, and with 1 where the answer is
+undetermined.
 """
 from __future__ import annotations
 
@@ -70,6 +72,13 @@ def main(argv=None) -> int:
                                  "distances, areas and directions. Where the grid is at hand, use the grid.")
     ap.add_argument("--version", action="version", version=f"gridbound {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("check", help="which operation pyproj uses between two systems at these points, whether a grid is missing or not used, and what to do",
+                       description="Describes what pyproj.Transformer.from_crs(source, target, always_xy=True) does with its default settings, in this "
+                       "environment, at these points. Reads no table, downloads nothing. Exit status 0 with a diagnosis, 1 where the answer is undetermined.")
+    p.add_argument("source_crs", help="the system the points are in, for example 31370 or EPSG:31370")
+    p.add_argument("target_crs", help="the system they are transformed to")
+    p.add_argument("coordinates", nargs="+", type=float, metavar="X Y", help="x and y of each point in the source system: easting or longitude first")
+    p.add_argument("--json", action="store_true", help="print the result as JSON")
     for name, text in (("bound", "the bound for the distance (or direction) between two points"), ("area", "the bound for the area of a polygon")):
         p = sub.add_parser(name, help=text)
         p.add_argument("source_crs", help="source projected system, for example 31370 or EPSG:31370")
@@ -91,6 +100,14 @@ def main(argv=None) -> int:
     p.add_argument("--tables", action="append", default=[])
     sub.add_parser("rebuild", help="rebuild every table from the original grid files (python -m gridbound.rebuild --help)")
     a = ap.parse_args(argv)
+
+    if a.command == "check":
+        if len(a.coordinates) % 2:
+            ap.error("check takes the points as x y pairs")
+        from ._check import UNDETERMINED, check
+        r = check(_crs(a.source_crs), _crs(a.target_crs), list(zip(a.coordinates[::2], a.coordinates[1::2])))
+        print(json.dumps(r.as_dict(), indent=1) if a.json else r)
+        return 1 if r.status == UNDETERMINED else 0
 
     import gridbound as gb
     from ._table import KIND_INTERVAL

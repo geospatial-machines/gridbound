@@ -1,4 +1,4 @@
-"""The MCP server. The first three tests call its tool functions in this process. The last two start it as a
+"""The MCP server. The first tests call its tool functions in this process. The last two start it as a
 process of its own and speak to it over stdio with the MCP package's own client: once as a module, and once as the
 installed command `gridbound-mcp`, with every tool called and every answer compared with the Python function."""
 import asyncio
@@ -37,6 +37,29 @@ def test_no_bound_is_null_with_a_reason():
     assert d["bound"] is None and "no table for this pair of systems" in d["reason"]
 
 
+def test_check_transformation_gives_the_same_fields_and_stays_short(only_grids):
+    """The fields are those of the Python result. For one group the answer stays under 4,000 characters, whatever the
+    operations are called and however many points there are: scopes and names of areas are cut first."""
+    import numpy as np
+    from test_check import ROWS, at
+    only_grids()
+    p = list(at(31370, 4.4, 50.9))
+    d = ms.check_transformation(31370, "EPSG:3812", [p])
+    r = gb.check(31370, 3812, p)
+    assert d == r.as_dict(most_points=50, longest=300) and d == ms.check_transformation("31370", 3812, [p])
+    assert set(d) == {f for f in r.__dataclass_fields__} and set(d["groups"][0]) == set(r.groups[0].__dataclass_fields__) | {"points_in_group"}
+    asked = {f"row {k}": (a, b, [at(a, lon, lat)]) for k, (lon, lat, a, b, *_) in ROWS.items()}
+    asked["4 steps, the scopes of each"] = (6322, 4152, [(-158.34, 21.14)])
+    asked["every state of the USA by name"] = (4267, 4269, [(-100.0, 40.0)])
+    asked["1,200 points"] = (31370, 3812, np.column_stack([np.linspace(100000, 200000, 1200), np.full(1200, 170000.0)]).tolist())
+    for name, question in asked.items():
+        d = ms.check_transformation(*question)
+        assert len(d["groups"]) == 1 and d["groups"][0]["message"], name
+        assert len(json.dumps(d, indent=2)) < 4000, name
+    assert d["groups"][0]["points_in_group"] == 1000 and len(d["groups"][0]["points"]) == 50 and "1,000 of the 1,200" in d["note"]
+    assert ms.check_transformation(31370, 99999, [p])["status"] == "undetermined"
+
+
 def test_there_is_no_language_model_in_it():
     import inspect
     src = inspect.getsource(ms)
@@ -69,7 +92,7 @@ def test_over_stdio():
                 return names, payload(ok), payload(none)
 
     names, ok, none = asyncio.run(asyncio.wait_for(go(), 60))
-    assert names == {"list_operations", "distance_bound", "direction_bound", "area_bound", "grid_order"}
+    assert names == {"list_operations", "distance_bound", "direction_bound", "area_bound", "grid_order", "check_transformation"}
     assert ok["bound"] == gb.distance_bound(31370, 3812, 15928, tuple(A), tuple(B)).bound
     assert none["bound"] is None and none["reason"]
 
@@ -81,9 +104,10 @@ def as_data(r):
                 grid_choice=r.grid_choice, table_version=r.table_version, bound_is="relative to the grid as PROJ applies it, not to the ground")
 
 
-def test_the_installed_command_as_a_client_uses_it():
-    """gridbound-mcp in a process of its own: the list of tools, each of the five called once, and one question that
-    has no bound. Every answer is compared, entry by entry, with what the Python function returns."""
+def test_the_installed_command_as_a_client_uses_it(only_grids):
+    """gridbound-mcp in a process of its own: the list of tools, each of the six called once, and one question that
+    has no bound. Every answer is compared, entry by entry, with what the Python function returns. The server sees no grid
+    file, so neither does this process."""
     pytest.importorskip("mcp")
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
@@ -100,19 +124,24 @@ def test_the_installed_command_as_a_client_uses_it():
         "area_bound": dict(source_crs="21781", target_crs="25832", operation="1646", vertices=parcel),
         "grid_order": dict(source_crs="26713", target_crs="32613", operation="1182"),
         "list_operations": {},
+        "check_transformation": dict(source_crs=31370, target_crs="EPSG:4326", points=[[152287.0, 176569.0]]),          # a number and a text
     }
+    only_grids()
     without = dict(source_crs="26710", target_crs="32610", operation="1175", point_a=tacoma[0], point_b=tacoma[1])
 
     async def go():
-        async with stdio_client(StdioServerParameters(command=str(command), args=[])) as (read, write):
+        user_folder = {"PROJ_USER_WRITABLE_DIRECTORY": os.environ["PROJ_USER_WRITABLE_DIRECTORY"]}
+        async with stdio_client(StdioServerParameters(command=str(command), args=[], env=user_folder)) as (read, write):
             async with ClientSession(read, write) as session:
                 hello = await session.initialize()
                 names = sorted(t.name for t in (await session.list_tools()).tools)
-                got = {name: payload(await session.call_tool(name, args)) for name, args in asked.items()}
-                return hello, names, got, payload(await session.call_tool("distance_bound", without))
+                raw = {name: await session.call_tool(name, args) for name, args in asked.items()}
+                got = {name: payload(answer) for name, answer in raw.items()}
+                return hello, names, got, payload(await session.call_tool("distance_bound", without)), raw["check_transformation"].content[0].text
 
-    hello, names, got, none = asyncio.run(asyncio.wait_for(go(), 120))
-    assert names == sorted(asked) and len(names) == 5
+    hello, names, got, none, text = asyncio.run(asyncio.wait_for(go(), 120))
+    assert names == sorted(asked) and len(names) == 6
+    assert len(text) < 4000 and json.loads(text) == got["check_transformation"]                     # what a client is sent, as text
     assert "must not be replaced by a guess" in hello.instructions
     want = {
         "distance_bound": as_data(gb.distance_bound(31370, 3812, "BD72 to ETRS89 (2)", tuple(A), tuple(B))),
@@ -124,6 +153,7 @@ def test_the_installed_command_as_a_client_uses_it():
                                  grids_for_operation=o.grids_for_operation, same_operation_in_proj=o.same_operation_in_proj, kind=o.kind, variants=list(o.variants),
                                  validated_box=list(o.validated_box), largest_position_difference_m=o.largest_position_difference_m, median_rate_ppm=o.median_rate_ppm,
                                  largest_rate_ppm=o.largest_rate_ppm, licence=o.licence, attribution=o.attribution) for o in gb.available()],
+        "check_transformation": json.loads(json.dumps(gb.check(31370, 4326, (152287.0, 176569.0)).as_dict(most_points=50, longest=300))),
     }
     for name in names:
         assert got[name] == want[name], name
