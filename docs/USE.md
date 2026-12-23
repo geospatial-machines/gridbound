@@ -209,7 +209,7 @@ pytest
 python -m gridbound.rebuild
 ```
 
-**Python 3.10 and 3.11 get PROJ 9.5.1.** pip installs pyproj 3.7 for them, which carries PROJ 9.5.1; Python 3.12 and 3.13 get pyproj 3.8 with PROJ 9.8.1, the version the tables were built with. On PROJ 9.5.1 the tests pass and 199 of the 203 operations answer as on 9.8.1. The four of Puerto Rico give no bound there, because that PROJ does not know the system ESRI:103991; the reason says so.
+**Python 3.10 and 3.11 get PROJ 9.5.1.** pip installs pyproj 3.7 for them, which carries PROJ 9.5.1; Python 3.12 to 3.15 get pyproj 3.8 with PROJ 9.8.1, the version the tables were built with. On PROJ 9.5.1 the tests pass and 199 of the 203 operations answer as on 9.8.1. The four of Puerto Rico give no bound there, because that PROJ does not know the system ESRI:103991; the reason says so.
 
 **The rebuild** starts from an empty folder. It fetches the 27 grids from PROJ's server and two files of shapes from Natural Earth, checks their hashes, builds all 369 tables, validates each one, and compares them with the hashes in the manifest, byte for byte but for the version of gridbound that each header names. (The manifest has the hashes of 339 tables: the 337 that ship and the two full tables of Baden-Württemberg. The 30 of Brazil are not part of the package and have none.) It took about two and a half hours on a laptop with four worker processes, and needs about 4 GB of memory. It stops at once if anything is above a bound.
 

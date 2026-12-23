@@ -93,7 +93,7 @@ pip install gridbound
 pip install "gridbound[mcp]"
 ```
 
-It needs numpy and pyproj, and Python 3.10 to 3.13. [From source](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#install-from-source-test-rebuild) you can also run the tests and the rebuild.
+It needs numpy and pyproj, and Python 3.10 to 3.15. [From source](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#install-from-source-test-rebuild) you can also run the tests and the rebuild.
 
 ## Command line
 
@@ -132,11 +132,11 @@ A result without a bound comes back with `bound: null` and its `reason`, and the
 
 With the grid files, 119 passed and 1 skipped on each of these:
 
-- **macOS, Apple silicon:** Python 3.10 to 3.13
-- **Linux, x86-64 (GitHub's machines):** Python 3.10 to 3.13
+- **macOS, Apple silicon:** Python 3.10 to 3.13, and 3.15
+- **Linux, x86-64 (GitHub's machines):** Python 3.10 to 3.15
 - **macOS, Intel code:** Python 3.10 and 3.13
 
-Python 3.10 and 3.11 ran with PROJ 9.5.1, 3.12 and 3.13 with 9.8.1. The skipped test asks for a block table that does not exist.
+Python 3.10 and 3.11 ran with PROJ 9.5.1, 3.12 and later with 9.8.1. The skipped test asks for a block table that does not exist.
 
 ## Related work
 

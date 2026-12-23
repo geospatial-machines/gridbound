@@ -13,7 +13,7 @@ Prepared on 22 December 2026 as the first version for publication. **Against 0.2
 - **The README is short,** and has the known limits in one place, a section on status and support, one on citing, and the set-up of the MCP server with `uvx`. The detail is in a new document, `docs/USE.md`, and in the documents that had it already.
 - **Tests:** the MCP server is started as a client starts it, and each of its five tools is compared with the Python function; `NOTICE` is checked against the list of grids. `tools/fetch_grids.py` fetches the grids the tests need. Two workflows for GitHub, one for the tests and one for publishing.
 - **The rebuild** no longer ends with status 1 where nothing differs. It counted the 30 tables of Brazil as a difference, because the package holds no hashes of tables it does not ship. It now says so and leaves them out of the comparison.
-- **Where the tests have run:** on Linux x86-64 as well, on GitHub's machines, with Python 3.10 and 3.11 (PROJ 9.5.1), 3.12 and 3.13 (PROJ 9.8.1): 119 passed and 1 skipped on each. The README has the list.
+- **Where the tests have run:** on Linux x86-64 as well, on GitHub's machines, with Python 3.10 and 3.11 (PROJ 9.5.1) and 3.12 to 3.15 (PROJ 9.8.1): 119 passed and 1 skipped on each. The README has the list.
 - **The source archive** takes its folders at the top of the source only. Before, a virtual environment inside the folder put its own `tests` and `src` folders into the archive.
 - **Package metadata:** licence, author, links, keywords, classifiers.
 
