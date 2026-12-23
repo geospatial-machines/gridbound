@@ -13,7 +13,7 @@ No table changed, and no bound.
 
 ## 0.2.0
 
-Prepared on 22 December 2026 as the first version for publication. **Against 0.2.0rc2, words and metadata changed, and one exit status of the rebuild. No table changed, and no result:** every table file is byte for byte the one of 0.2.0rc2.
+Published on 23 December 2026. Prepared on 22 December 2026 as the first version for publication. **Against 0.2.0rc2, words and metadata changed, and one exit status of the rebuild. No table changed, and no result:** every table file is byte for byte the one of 0.2.0rc2.
 
 - **Attribution.** The licence texts of all sources were read, and `NOTICE` now holds what each asks for: the address of the licence, the source file with its date, a note of change, and the words a licence or an agency prescribes. New in it: the copyright notice and licence text of OSTN15, the statement of the Open Government Licence - Canada, IGN Spain's own form, the notice of PROJ, and the ownership of the EPSG Dataset. `docs/LICENSING.md` says for each licence what was read, where the note stands, and what is unclear.
 - **The tables depend on the kind of processor.** Found while the tests for a clean machine were prepared: rebuilt on Intel code, one of the four tables of the Netherlands and France had one rate of 50,980 one step lower, and the others differed in the last digits of their headers. Nothing was above its bound. The README and `docs/TABLES.md` say so; before, they said byte for byte without that condition. The test of the rebuild compares bytes on Apple silicon. Elsewhere it compares rates, and allows one step in one cell of a thousand: a limit that was set after the difference had been seen.
