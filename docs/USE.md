@@ -4,7 +4,7 @@ This is the detail behind the [`README.md`](https://github.com/geospatial-machin
 
 ## Which operation do I get: `check`
 
-*In the development version; not in 0.2.0.*
+*New in 0.3.0.*
 
 "I transform these points from A to B with pyproj. Which operation do I get here, is there a grid that is missing or not used, and what should I do?"
 
@@ -37,7 +37,7 @@ The first status that fits counts. *Better* means a smaller stated accuracy; an 
 | `no_grid_known` | none of these | `none` |
 | `undetermined` | pyproj does not settle it; the message gives the reason | `none` |
 
-Three flags stand beside the status. `ballpark`: PROJ treats the two datums as one, which can be 200 m off; the advice is then `avoid_ballpark`, before any other. `outside_area`: the area of use of the operation does not hold the points; where nothing else fits them either, the advice is `check_points`. `no_grid_value`: the grid file of the operation in use has no value at the points, although they lie in its area of use; the advice is then `check_points`.
+Three flags stand beside the status. `ballpark`: PROJ treats the two datums as one, which can be 200 m off; the advice is then `avoid_ballpark`, before any other. `outside_area`: the area of use of the operation does not hold the points; where nothing else fits them either, the advice is `check_points`. `no_grid_value`: the grid file of the operation in use has no value at the points, or no whole one; the advice is then `check_points`.
 
 **A way that is suggested has been run.** `way` is Python that gives another operation than the default. `check` ran it at your points, in your installation: at each of them it gave the operation the message names, not a ballpark one, with an area of use that holds the point. `allow_ballpark=False` by itself is never suggested, since it can lead to an operation made for another region.
 
@@ -45,7 +45,7 @@ Three flags stand beside the status. `ballpark`: PROJ treats the two datums as o
 
 **An area of use is a box.** That is how PROJ knows it, so near a border it holds places of the neighbour too. The message names the area ("for Germany - Hessen"): look whether it is yours. A file can also have a gap inside its box. Where the file is installed, `check` notices.
 
-**A grid file can be a box with nothing in it outside the country.** The Austrian one says zero in every node well outside Austria, and PROJ takes that for a shift of zero. At Rosenheim, Bolzano or Maribor it uses the grid and gives the coordinates back as they were, 60 to 84 m from what the other operation gives. `check` asks the step that reads the grid by itself and sees it. Where that operation is in use, `no_grid_value` is set, the message says so, and `alternative` is an operation that does without the grid. Where it would have been the alternative, it is none at that place. Along the edge of the values PROJ mixes them with zero, in a band one cell wide (150 m in the Austrian file); there `check` finds 99.9% of the places. As long as the file is not at hand it cannot see any of this, and the message names the area the grid is for.
+**A grid file can be a box with nothing in it outside the country.** The Austrian one says zero in every node well outside Austria, and PROJ takes that for a shift of zero. At Rosenheim, Bolzano or Maribor it uses the grid and gives the coordinates back as they were, 60 to 84 m from where the operation without a grid puts them. `check` asks the step that reads the grid by itself and sees it. Where that operation is in use, `no_grid_value` is set, the message says so, and `alternative` is an operation that does without the grid. Where it would have been the alternative, it is none at that place. Along the edge of the values PROJ mixes them with zero, in a band one cell wide (150 m in the Austrian file); there `check` finds 99.9% of the places. As long as the file is not at hand it cannot see any of this, and the message names the area the grid is for.
 
 **Installed** means that the file is on this machine. After `pyproj sync --file NAME`, start Python again: PROJ remembers in a running session that the file was not there. If you have switched on PROJ's network, PROJ reads the parts of a grid it needs by itself, while `check` runs as in any transformation; such a file has `installed` False and `read_by_proj` True.
 
@@ -302,7 +302,7 @@ Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01
 | `direction_bound` | the bound for the direction from the first point to the second, in radians |
 | `area_bound` | the bound for the area of a polygon, in square metres |
 | `grid_order` | the grids an operation has a table against, in PROJ's ranking |
-| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); not in 0.2.0 |
+| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); new in 0.3.0 |
 
 ## Install from source, test, rebuild
 

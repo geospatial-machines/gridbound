@@ -2,15 +2,17 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
-## 0.3.0 (in development, not published)
+## 0.3.0
 
-No table changed, and no bound.
+Published on DATE TO BE FILLED IN ON THE DAY.
 
-- **New: `check`,** which operation pyproj uses between two systems at given points, whether a grid is missing or not used, and what to do. It describes the choice `Transformer.from_crs` makes with its default settings, and does not judge the accuracy on the ground. It works for any two horizontal systems pyproj knows and reads no table. A way it suggests to another operation has been run at the points first.
-- **Where a grid file has no value at a point** although its area of use holds it, `check` says so. The Austrian file is empty outside Austria, and PROJ takes that for a shift of zero.
+**New: `check`. No table changed, and no bound.** `distance_bound`, `direction_bound` and `area_bound` answer as in 0.2.0, and every table file is byte for byte the one of 0.2.0.
+
+- **`check`** says which operation pyproj uses between two systems at given points, whether a grid is missing or not used, and what to do. It describes the choice `Transformer.from_crs` makes with its default settings, and does not judge the accuracy on the ground. It works for any two horizontal systems pyproj knows and reads no table. A way it suggests to another operation has been run at the points first.
 - **The difference in metres,** where PROJ can reach the grid, installed or over its network: how far apart the operation in use and the one with the grid put each point, and by how much the distance from a point to the next differs. PROJ computes both. Without the grid there is no number relative to it, and the reason names the file. One number needs no grid: a ballpark operation is compared with the way `check` found. With `tolerance`, in metres, each of the two gets a verdict: "within", "beyond" or "not shown". A verdict says how far two routes lie apart, and nothing about the ground.
+- **A grid file can have no value at a point** although its area of use holds it. The Austrian file is empty outside Austria, and PROJ takes that for a shift of zero. `check` says so, and does not advise the grid there.
 - **WGS 84 and ETRS89 are two systems.** Where a national grid leads to ETRS89 and the points go to WGS 84, or to a projected system based on it, `check` names both operations, and EPSG's figure for how closely the two systems coincide. The metres then compare two routes, with the two systems taken as equal; they are not the distance to a true WGS 84 position. The verdicts allow for how much the two systems can differ: 1.3 m in a position, 0.1 mm per km in a distance.
-- **On the command line** `gridbound check SOURCE TARGET X Y [X Y ...] [--tolerance METRES] [--json]`, and in the MCP server the tool `check_transformation`, which takes a system as text or as a number. The other tools are as they were.
+- **On the command line** `gridbound check SOURCE TARGET X Y [X Y ...] [--tolerance METRES] [--json]`, and in the MCP server the tool `check_transformation`, which takes a system as text or as a number. The other commands and tools are as they were.
 - **Tests:** no test depends any more on what is in the user's own folder for PROJ's grids. `tools/fetch_grids.py` fetches one more grid. No test fetches a file: where one is missing, the test does not run.
 - **`docs/LICENSING.md`:** the licence of the two Portuguese grids is confirmed in the agency's own words, by an archived copy of its page.
 
