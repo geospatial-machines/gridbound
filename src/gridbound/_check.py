@@ -241,9 +241,9 @@ class CheckGroup:
     `no_grid_value` are flags beside it: the operation is a ballpark one; its area of use does not hold the points
     (False where PROJ gives no area); its grid file has no value at the points, or no whole one, although they lie in
     the box PROJ has for it. `operation` is the one in use, `alternative` the one the status points at, None if there
-    is none; with `no_grid_value` it is one that does without that grid. `advice` is a code, `message` says it in words. Where the advice is a way to another operation, `way` is
-    that way as Python, one Transformer or two to apply in turn, and `way_gives` the operation it gave when check
-    ran it at these points.
+    is none; with `no_grid_value` it is one that does without that grid. `advice` is a code, `message` says it in
+    words. Where the advice is a way to another operation, `way` is that way as Python, one Transformer or two to
+    apply in turn, and `way_gives` the operation it gave when check ran it at these points.
 
     Behind the numbers in metres of these points: `kind`, "computed with the grid" or "computed without a grid", None
     where there are none; `relative_to`, the route the operation in use was compared with; `allowance_m`, what rounding
@@ -614,7 +614,8 @@ class _Asker:
                 q[:, order] = np.array(alone.transform(p[0, order].tolist(), p[1, order].tolist(), errcheck=False), dtype=float) - p[:, order]
                 return q
 
-            here, scale, steep = shift(), np.array([np.cos(np.radians(at[1])), np.ones(at.shape[1])]), np.zeros(at.shape[1])
+            east = np.maximum(np.cos(np.radians(at[1])), 0.01)           # a degree of longitude, as part of one of latitude; not zero at a pole
+            here, scale, steep = shift(), np.array([east, np.ones(at.shape[1])]), np.zeros(at.shape[1])
             with np.errstate(invalid="ignore"):
                 for k, side in enumerate(((SIDE, 0.0), (0.0, SIDE))):
                     either = [np.hypot(*((shift(sign * side[0], sign * side[1]) - here) * scale)) / (SIDE * scale[k]) for sign in (-1, 1)]
@@ -962,7 +963,8 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
 
     if v.lacks is not None:
         file, ends = v.lacks
-        say.update(file=" " + file if len(used.grids) > 1 else "", of_area=f" ({_area(used)})" if used.area else "")      # one file has just been named
+        # one file has just been named; and PROJ gives no area for some operations, or the whole world
+        say.update(file=" " + file if len(used.grids) > 1 else "", of_area="" if used.box in (None, (-180.0, -90.0, 180.0, 90.0)) else f" ({_area(used)})")
         return "check_points", [T["uses_grid"].format(**say), *more] + [T[k].format(**say) for k in (
             "part_value" if ends else "no_value", "elsewhere_many" if len(idx) > 1 else "elsewhere_one", "without_this_grid" if alt else "nothing_without_it")]
 

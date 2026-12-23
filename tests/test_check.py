@@ -566,6 +566,9 @@ def test_only_the_step_of_the_grid_is_asked(only_grids):
     bern = Transformer.from_crs(21781, 4149, always_xy=True).transform(600000, 200000)
     assert lacking("ch_swisstopo_CHENyx06a.tif", *bern) == [None]                             # a shift of 0.08 m
     assert lacking(AT, 4500000.0, 5300000.0, before="proj=noop") == [None]                    # not longitude and latitude: nothing is said
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert lacking(AT, 0.0, 90.0) == [None]                                                 # outside the file, and at the pole
 
 
 def test_a_null_grid_is_no_file(only_grids):
@@ -576,7 +579,8 @@ def test_a_null_grid_is_no_file(only_grids):
     nad27 = f"+proj=longlat +ellps=clrk66 +nadgrids=@{CONUS},@null +no_defs"
     here, elsewhere = (check(nad27, 4326, p).groups[0] for p in ((-100.0, 40.0), (11.4, 47.27)))
     assert [g.name.lstrip("@") for g in here.operation.grids] == [CONUS] and not here.no_grid_value
-    assert elsewhere.no_grid_value and elsewhere.advice == "check_points" and "has no value at this point" in elsewhere.message
+    assert elsewhere.no_grid_value and elsewhere.advice == "check_points" and elsewhere.alternative is None and "has no value at this point" in elsewhere.message
+    assert elsewhere.message.endswith("This point probably lies outside the country the grid is for. PROJ lists no operation for this place that does without this grid.")
 
 
 def test_a_way_goes_through_no_file_without_a_value(only_grids):
