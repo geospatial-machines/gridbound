@@ -24,10 +24,11 @@ MOST_POINTS = 1000        # above this number a sample is asked, spread over the
 NEAR = 0.001              # degrees, about 100 m: how far the small box reaches beyond the points
 LONGEST = 100             # characters of the name of an area of use in a message; of a scope, three times as many
 
-# Systems that are closely related, reviewed by hand. The ground of an entry is an operation that EPSG itself
-# registers between the two, and the figure EPSG states for how closely they coincide.
+# Systems that are closely related, reviewed by hand. An entry holds for the geographic system `asked` and for every
+# projected system based on it. The ground of an entry is an operation that EPSG itself registers between the two, and
+# the figure EPSG states for how closely they coincide.
 RELATED = (
-    dict(asked=("EPSG:4326", "EPSG:3857"), asked_datum="WGS 84", related="EPSG:4258", related_name="ETRS89",
+    dict(asked="EPSG:4326", asked_name="WGS 84", related="EPSG:4258", related_name="ETRS89",
          ground="EPSG:1149", ground_name="ETRS89 to WGS 84 (1)", coincide_m=1.0),
 )
 
@@ -39,8 +40,8 @@ TEXTS = {
     "uses_ballpark": "PROJ uses a ballpark operation here, {op}: it treats the two datums as one and has no stated accuracy.",
     "outside_too": "Its area of use ({area}) does not hold {points}.",
     # no advice
-    "no_datum_change": "The two systems are on one datum: PROJ changes the projection, the units or the order of the axes and "
-                       "applies no datum transformation, so no grid plays a part.",
+    "no_datum_change": "PROJ applies no datum transformation between these two systems, only what changes the projection, the units or the "
+                       "order of the axes; so no grid plays a part.",
     "none_better": "For this place it lists no operation with a grid that is stated better.",
     "none_known": "For this place it lists no operation with a grid between these two systems.",
     "gap": "{alt}, {alt_stated}, is registered for this place and {files} is installed, but the file has no value here.",
@@ -78,12 +79,15 @@ TEXTS = {
     # use_related_system
     "related_none_to": "For this place EPSG registers no operation with a grid to {asked}{based}.",
     "related_none_from": "For this place EPSG registers no operation with a grid from {asked}{based}.",
-    "based_on": ", on which Web Mercator (EPSG:3857) is based",
+    "based_on": ", on which {system} is based",
+    "a_projected_system": "the projected system asked for",
     "related_to": "A grid operation, {alt}, leads to {related_name} ({related}), {alt_stated}.",
     "related_from": "A grid operation, {alt}, starts from {related_name} ({related}), {alt_stated}.",
     "related_ground": "{asked} and {related_name} are two systems; EPSG states that they coincide to within {coincide:g} m.",
     "related_use_to": "To use the grid, transform to {related}.",
     "related_use_from": "To use the grid, transform from {related}.",
+    "related_use_to_projected": "To use the grid, transform to {related}, or to a projected system based on it.",
+    "related_use_from_projected": "To use the grid, transform from {related}, or from a projected system based on it.",
     # check_points
     "outside": "Its area of use ({area}) does not hold {points}: {first}.",
     "outside_no_change": "The area of use PROJ gives for {op} ({area}) does not hold {points}: {first}.",
@@ -387,7 +391,7 @@ class _Asker:
         """The entry of RELATED for this pair, with the side it stands in for; None if there is none."""
         from pyproj import CRS
         for entry in RELATED:
-            is_asked = [any(crs.equals(CRS(c), ignore_axis_order=True) for c in entry["asked"]) for crs in (self.source, self.target)]
+            is_asked = [_is(crs, entry["asked"]) or _is_based_on(crs, entry["asked"]) for crs in (self.source, self.target)]
             if is_asked[0] != is_asked[1]:
                 return entry, "source" if is_asked[0] else "target", CRS(entry["related"])
         return None
@@ -734,10 +738,12 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         entry, side, _ = asker.related
         way_round = "to" if side == "target" else "from"
         geo = [crs.geodetic_crs.name for crs in (asker.source, asker.target)]
-        say.update(entry, asked=entry["asked_datum"], coincide=entry["coincide_m"], authority=used.authority, a=geo[used.inverse], b=geo[not used.inverse],
-                   based=T["based_on"] if _is(asker.source if side == "source" else asker.target, "EPSG:3857") else "")
+        system = asker.source if side == "source" else asker.target
+        say.update(entry, asked=entry["asked_name"], coincide=entry["coincide_m"], authority=used.authority, a=geo[used.inverse], b=geo[not used.inverse],
+                   based=T["based_on"].format(system=_with_code(system)) if system.is_projected else "")
         s = [T["uses_registered" if used.authority else "uses"].format(**say), *more]
-        s += [T[k].format(**say) for k in (f"related_none_{way_round}", f"related_{way_round}", "related_ground", f"related_use_{way_round}")]
+        s += [T[k].format(**say) for k in (f"related_none_{way_round}", f"related_{way_round}", "related_ground",
+                                           f"related_use_{way_round}" + ("_projected" if system.is_projected else ""))]
         return "use_related_system", s + ([T["its_file"].format(alt=alt.named(), files=_names(alt.missing), how=_how(alt))] if alt.missing else [])
 
     if outside:
@@ -769,6 +775,19 @@ def _these(idx) -> str:
 def _is(crs, code) -> bool:
     from pyproj import CRS
     return crs.equals(CRS(code), ignore_axis_order=True)
+
+
+def _is_based_on(crs, code) -> bool:
+    """Whether a system is a projected one and the geographic system with this code is its base."""
+    return crs.is_projected and crs.geodetic_crs is not None and _is(crs.geodetic_crs, code)
+
+
+def _with_code(crs) -> str:
+    """A system by its name and the code it was given by. A system made from a string of parameters can have neither."""
+    label = _label(crs)
+    if crs.name in ("unknown", "unnamed", ""):
+        return TEXTS["a_projected_system"]
+    return crs.name if label == str(crs.name)[:60] else f"{crs.name} ({label})"
 
 
 # ------------------------------------------------------------------------------------------------------- check

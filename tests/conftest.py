@@ -1,5 +1,5 @@
-"""Shared fixtures. Tests that compare with PROJ need the grid files; they are skipped without them. No test reaches the
-network.
+"""Shared fixtures. Tests that compare with PROJ need the grid files, one also the two Natural Earth files; they are skipped
+without them. No test reaches the network.
 
 Set GRIDBOUND_GRID_DIR to a folder with PROJ's grids (default: ../data/proj) and
 GRIDBOUND_NATURAL_EARTH to ne_10m_admin_0_map_units.zip (default: ../data/naturalearth/...)."""
@@ -43,6 +43,18 @@ def ne_zip():
     return NE_ZIP
 
 
+@pytest.fixture
+def cached(grid_dir):
+    """cached(name, ...) gives the folder a rebuild takes files from, and skips the test where one of these is not in it:
+    the rebuild would fetch it. The grids lie in the grid folder, the Natural Earth files in a folder beside it."""
+    def folder(*names):
+        for n in names:
+            if not (grid_dir.parent / n).exists() and not any(grid_dir.parent.glob(f"*/{n}")):
+                pytest.skip(f"file not present, and a test does not fetch it: {n}")
+        return grid_dir.parent
+    return folder
+
+
 def proj_path(folder, names) -> str:
     """The folders for PROJ to look in: its own, with the database, and a new one with these grid files and no other.
     The database stays where it is: on macOS a process that has opened a second one crashes in every child it starts
@@ -73,6 +85,12 @@ def only_grids(tmp_path):
 
     yield give
     pyproj.datadir.set_data_dir(before)
+
+
+@pytest.fixture(autouse=True)
+def _nothing_is_fetched(monkeypatch):
+    """A file that is not here skips a test. Where one is asked for after all, the test does not fetch it and says so."""
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: pytest.fail("a test asks for a file over the network"))
 
 
 @pytest.fixture(autouse=True)

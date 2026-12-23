@@ -41,11 +41,18 @@ Two flags stand beside the status. `ballpark`: PROJ treats the two datums as one
 
 **A way that is suggested has been run.** `way` is Python that gives another operation than the default. `check` ran it at your points, in your installation: at each of them it gave the operation the message names, not a ballpark one, with an area of use that holds the point. `allow_ballpark=False` by itself is never suggested, since it can lead to an operation made for another region.
 
-**WGS 84 and ETRS89 are two systems.** Many national grids lead to ETRS89, and PROJ applies the operation that EPSG registers for the pair it is asked for. So from Belgian Lambert 72 to EPSG:4326 it uses BD72 to WGS 84 (3), and to EPSG:4258 the national grid. The list of related systems has this one entry: EPSG:4326, and EPSG:3857 which is based on it, are related to EPSG:4258, on the ground of EPSG's own operation 1149, which states that the two coincide to within 1 m. The UTM zones on WGS 84 are not in it.
+**WGS 84 and ETRS89 are two systems.** Many national grids lead to ETRS89, and PROJ applies the operation that EPSG registers for the pair it is asked for. So from Belgian Lambert 72 to EPSG:4326 it uses BD72 to WGS 84 (3), and to EPSG:4258 the national grid. The list of related systems has this one entry: EPSG:4326, and every projected system based on it, such as Web Mercator and the UTM zones on WGS 84, are related to EPSG:4258, on the ground of EPSG's own operation 1149, which states that the two coincide to within 1 m.
 
 **An area of use is a box.** That is how PROJ knows it, so near a border it holds places of the neighbour too. The message names the area ("for Germany - Hessen"): look whether it is yours. A file can also have a gap inside its box. Where the file is installed, `check` notices.
 
 **Installed** means that the file is on this machine. After `pyproj sync --file NAME`, start Python again: PROJ remembers in a running session that the file was not there. If you have switched on PROJ's network, PROJ reads the parts of a grid it needs by itself, while `check` runs as in any transformation; such a file has `installed` False and `read_by_proj` True.
+
+**With PROJ's network on,** four things are good to know:
+
+- As long as PROJ takes the same operation, the results are those of the local file, bit for bit.
+- PROJ then has every grid at hand, and may take another operation than with the files on this machine. At Anchorage, from NAD27 to NAD83, it takes the grid of NADCON 5.
+- What PROJ has fetched serves without a connection for one day. For work offline, fetch the file beforehand with `pyproj sync`.
+- The server sees which parts of which grid are asked for, and so roughly where the points lie.
 
 **With GeoPandas,** check first, then `to_crs`. It builds its Transformer with the default settings and takes no `area_of_interest`, so where the default is a ballpark operation, go in two calls, through the system in between:
 
@@ -64,7 +71,7 @@ new = old.to_crs(4283).to_crs(7855)  # through GDA94, EPSG:4283
 
 Here `old.to_crs(7855)` in one call ends 204.86 m away from that. Each of the two steps can be checked in the same way.
 
-**Not covered:** compound systems, which carry heights; transformations that depend on time; software other than pyproj.
+**Not covered:** compound systems, which carry heights; transformations that depend on time; software other than pyproj. At sea PROJ can use an operation that is stated coarser than one it lists for an offshore area, and `check` does not say so: an area of use is a box, and a box does not tell land from sea.
 
 ## The rounding of areas
 

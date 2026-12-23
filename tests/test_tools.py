@@ -32,10 +32,10 @@ def assert_the_same_but_for_rounding(folder):
         assert other <= cells / 1000, (f.name, other, cells)
 
 
-def test_rebuild_reproduces_the_shipped_tables(tmp_path, grid_dir, ne_zip, capsys):
-    if not have_grid("nl_nsgi_rdtrans2018.tif"):
-        pytest.skip("grid file not present")
-    code = rebuild.main(["--work", str(tmp_path), "--cache", str(GRID_DIR.parent), "--only", "NL", "FR"])
+def test_rebuild_reproduces_the_shipped_tables(tmp_path, cached, capsys):
+    """A rebuild takes both Natural Earth files, also for countries that need one of them."""
+    folder = cached("nl_nsgi_rdtrans2018.tif", "fr_ign_ntf_r93.tif", "ne_10m_admin_0_map_units.zip", "ne_10m_admin_1_states_provinces.zip")
+    code = rebuild.main(["--work", str(tmp_path), "--cache", str(folder), "--only", "NL", "FR"])
     out = capsys.readouterr().out
     assert "none above its bound" in out, out
     if (platform.system(), platform.machine()) != BUILT_ON:

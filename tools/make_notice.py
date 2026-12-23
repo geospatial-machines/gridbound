@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 COPYRIGHT = "Copyright 2026 Viktor Vindevogel (Geospatial Machines)"
 READ_ON = "22 December 2026"          # when the licence texts below were read
+DGT_PAGE = ("https://web.archive.org/web/20191208070144/http://www.dgterritorio.pt/cartografia_e_geodesia/geodesia/"
+            "transformacao_de_coordenadas/grelhas_em_ntv2/")
 SOURCE = {"be": "NGI/IGN Belgium", "nl": "NSGI, the Netherlands", "uk": "Ordnance Survey, Great Britain", "fr": "IGN France",
           "ch": "swisstopo, Switzerland", "es": "IGN Spain", "nz": "Land Information New Zealand", "at": "BEV, Austria",
           "pt": "DGT, Portugal", "us": "NOAA, National Geodetic Survey, USA", "au": "ICSM, Australia",
@@ -205,8 +207,7 @@ def asks(shipped):
          "this Public License, and include the text of, or the URI or hyperlink to, this Public License\". By 3(a)(2), in any reasonable manner",
          "`NOTICE`, per grid: credit, licence with its address, source with its address, both changes. Header: the credit and the name of the licence, "
          "**without** the address and the note of change",
-         "Whether a table is adapted material, or a substantial part of the grid's contents (section 4), at all: the note is given as if it were. For the two "
-         "Portuguese grids the agency's own word was not found (below)"),
+         "Whether a table is adapted material, or a substantial part of the grid's contents (section 4), at all: the note is given as if it were"),
         ("**CC BY 4.0, with IGN Spain's own terms** (the Spanish grid)",
          "*Condiciones de la licencia de uso*, points 4 and 5: a derived work is marked \"Obra derivada de\", then the product, its date, \"CC-BY 4.0\" and the "
          "producer; a new dataset carries the same words in its metadata. The licence sheet inside IGN's package for this grid asks to name IGN as the author, "
@@ -300,8 +301,8 @@ def licensing_text(shipped, pending, left) -> str:
           "- *The Netherlands:* yes. NSGI's document *RDNAPTRANS2018* (27 June 2022) puts the grid files under CC BY 4.0 in its appendix 2. The document itself is under CC BY-ND 4.0, "
           "which does not reach the files. NSGI strongly discourages changing the grid values; a table is not a grid with other values. RDNAPTRANS is NSGI's registered trademark: "
           "here it stands only where EPSG's description of the reference operation is quoted.",
-          "- *Portugal:* **not confirmed.** The person who proposed the two grids to PROJ in 2019 noted that DGT's page published them under CC BY 4.0. That page no longer exists, "
-          "and nothing about these grids was found on DGT's present site.", "",
+          "- *Portugal:* yes. DGT's own page on these grids names both files and puts them under CC BY 4.0. The page no longer exists; its copy of 8 December 2019 is in the "
+          f"[Internet Archive]({DGT_PAGE}).", "",
           "## The Spanish grid", "",
           "PROJ's README says that `es_ign_SPED2ETV2.tif` was made from a file \"actually retrieved from\" a third party's repository, `oscarfonts/geocalc` on GitHub.", "",
           "**Known:**", "",

@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -342,12 +343,62 @@ def test_a_grid_without_an_address(only_grids):
 
 
 def test_the_list_of_related_systems_is_as_short_as_it_says(only_grids):
-    """WGS 84 in any spelling and Web Mercator are in it; a UTM zone on WGS 84 is not, and neither is the other way round."""
+    """WGS 84 in any spelling is in it, and every projected system based on it; other systems with that name are not."""
     only_grids()
-    for target in (4326, "OGC:CRS84", "WGS84", CRS(4326).to_wkt("WKT1_ESRI"), 3857, "ESRI:102100"):
+    for target in (4326, "OGC:CRS84", "WGS84", CRS(4326).to_wkt("WKT1_ESRI"), 3857, "ESRI:102100", 32631, "+proj=utm +zone=31 +datum=WGS84", CRS(32631).to_wkt("WKT1_ESRI")):
         assert one(31370, target, 4.4, 50.9).status == "grid_to_related_system", target
-    assert one(31370, 32631, 4.4, 50.9).status == "no_grid_known"
-    assert one(4326, 3857, 4.4, 50.9).status == "no_datum_change"
+    for target in (9057, "+proj=utm +zone=31 +ellps=WGS84"):                    # one realisation of WGS 84; its ellipsoid without a datum
+        assert one(31370, target, 4.4, 50.9).status != "grid_to_related_system", target
+    for a, b in ((4326, 3857), (32631, 4326), (32631, 32632)):                  # both of them on it
+        assert one(a, b, 4.4, 50.9).status == "no_datum_change"
+
+
+def test_every_projected_system_on_wgs_84_is_found_by_its_base():
+    """By the base system, not by a list of codes: EPSG alone has 362 of them, 122 of them for UTM, in the dataset of PROJ 9.8.1."""
+    with sqlite3.connect((Path(pyproj.datadir.get_data_dir().split(os.pathsep)[0]) / "proj.db").as_uri() + "?mode=ro", uri=True) as db:
+        rows = db.execute("SELECT auth_name || ':' || code, geodetic_crs_auth_name || ':' || geodetic_crs_code FROM projected_crs WHERE auth_name = 'EPSG' AND deprecated = 0").fetchall()
+    on_it, others = [a for a, base in rows if base == "EPSG:4326"], [a for a, base in rows if base != "EPSG:4326"]
+    assert len(on_it) == (361 if BEFORE_9_8 else 362) and len(others) > 4000
+    assert all(_check._is_based_on(CRS(a), "EPSG:4326") for a in on_it)
+    assert not any(_check._is_based_on(CRS(a), "EPSG:4326") for a in others[::20])
+
+
+# the pair; the place; the operation in use, which is the one to 4326 as well; the operation with a grid
+ON_WGS_84 = {(31370, 32631): (4.4, 50.9, "EPSG:15929", "EPSG:8369"), (28992, 32631): (5.1, 52.1, "EPSG:4833", "EPSG:9282"),
+             (31287, 32633): (14.0, 47.8, "EPSG:1194", "EPSG:9910"), (27493, 32629): (-8.0, 39.7, "EPSG:1987", "EPSG:6189")}
+
+
+@pytest.mark.parametrize("a, b", ON_WGS_84)
+def test_a_utm_zone_on_wgs_84_gets_the_advice_4326_gets(a, b, only_grids):
+    only_grids()
+    lon, lat, used, grid = ON_WGS_84[a, b]
+    g, h = one(a, b, lon, lat), one(a, 4326, lon, lat)
+    assert (g.status, g.advice, g.outside_area, g.ballpark) == (h.status, h.advice, False, False) == ("grid_to_related_system", "use_related_system", False, False)
+    assert g.operation.codes == h.operation.codes == (used,) and g.alternative.codes == h.alternative.codes == (grid,)
+    zone = CRS(b)
+    assert f"no operation with a grid to WGS 84, on which {zone.name} (EPSG:{b}) is based." in g.message
+    assert "To use the grid, transform to EPSG:4258, or to a projected system based on it. The file of" in g.message
+    assert "projected system" not in h.message and "is based" not in h.message
+
+
+def test_from_a_projected_system_on_wgs_84(only_grids):
+    only_grids()
+    g = one(32631, 31370, 4.4, 50.9)
+    assert (g.status, g.alternative.source_crs) == ("grid_to_related_system", "EPSG:4258")
+    assert "from WGS 84, on which WGS 84 / UTM zone 31N (EPSG:32631) is based." in g.message
+    assert "To use the grid, transform from EPSG:4258, or from a projected system based on it." in g.message
+    assert "on which the projected system asked for is based" in one(31370, "+proj=utm +zone=31 +datum=WGS84", 4.4, 50.9).message      # it has no name
+
+
+def test_no_datum_transformation_between_two_datums(only_grids):
+    """The message says what PROJ does. ETRS89-NOR [EUREF89] and the ETRS89 ensemble are two datums, and PROJ applies a null offset
+    between them; the dataset of PROJ 9.5.1 does not have the first."""
+    only_grids()
+    pairs = [(3812, 25831, 4.4, 50.9)] + ([] if BEFORE_9_8 else [(11025, 4258, 26.4, 80.3)])
+    for a, b, lon, lat in pairs:
+        g = one(a, b, lon, lat)
+        assert (g.status, g.advice) == ("no_datum_change", "none") and g.operation.accuracy_m in (0.0, None)
+        assert g.message == "PROJ applies no datum transformation between these two systems, only what changes the projection, the units or the order of the axes; so no grid plays a part."
 
 
 def test_the_ground_of_the_related_systems_is_in_epsgs_own_data():
@@ -355,8 +406,8 @@ def test_the_ground_of_the_related_systems_is_in_epsgs_own_data():
         op = CoordinateOperation.from_authority(*entry["ground"].split(":"))
         j = op.to_json_dict()
         assert op.name == entry["ground_name"] and op.accuracy == entry["coincide_m"] == 1.0 and all(p.value == 0 for p in op.params)
-        assert (j["source_crs"]["name"], j["target_crs"]["name"]) == (entry["related_name"], entry["asked_datum"])
-        assert CRS(entry["related"]).name == entry["related_name"] and all(CRS(c).geodetic_crs.name == entry["asked_datum"] for c in entry["asked"])
+        assert (j["source_crs"]["name"], j["target_crs"]["name"]) == (entry["related_name"], entry["asked_name"])
+        assert CRS(entry["related"]).name == entry["related_name"] and CRS(entry["asked"]).name == entry["asked_name"]
 
 
 GERMAN = {"Stuttgart": (9.18, 48.78), "Freiburg": (7.85, 48.00), "Frankfurt": (8.68, 50.11), "Wuerzburg": (9.93, 49.79), "Kassel": (9.49, 51.31),
