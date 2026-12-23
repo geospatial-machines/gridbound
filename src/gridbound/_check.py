@@ -30,15 +30,20 @@ NEAR = 0.001              # degrees, about 100 m: how far the small box reaches 
 LONGEST = 100             # characters of the name of an area of use in a message; of a scope, three times as many
 ALLOWANCE_M = 0.00005     # what rounding and PROJ's inverse can add to a difference: measured, see "How many metres" in docs/USE.md
 FAR_M = 10000.0           # a result that turns back to a place farther than this from the point is not used
+# Some grid files are a box with nothing in it outside the country: nodes that say zero, which PROJ takes for a shift of zero.
+NO_SHIFT = 1e-12          # degrees: where the shift is less than this in longitude and latitude, the file has no value; a real shift passes through zero too, and is then larger
+STEEPEST = 0.015          # where the shift changes by more than this part of the distance, its values run out: in 87 files no cell of values is steeper than 0.0095
+SIDE = 1e-5               # degrees, about a metre: how far to either side of the point that is looked at
 
 # Systems that are closely related, reviewed by hand. An entry holds for the geographic system `asked` and for every
 # projected system based on it. The ground of an entry is an operation that EPSG itself registers between the two, and
-# the figure EPSG states for how closely they coincide. `distance_rate`: by at most this part of it a distance differs
-# between the two systems. It comes from the operations EPSG registers between their realisations, by way of the ITRFs:
-# every chain of them, for every year from 1989 to 2030 and pairs of points all over Europe, 0.078 mm per km at most.
+# the figure EPSG states for how closely they coincide. The verdicts allow for more than that: `position_m`, by how much a
+# position can differ between the two systems, and `distance_rate`, by which part of it a distance can. Both come from the
+# operations EPSG registers between their realisations, by way of the ITRFs: every chain of them, for every year from 1989
+# to 2030 and pairs of points all over Europe, 1.225 m (in 2030) and 0.078 mm per km at most.
 RELATED = (
     dict(asked="EPSG:4326", asked_name="WGS 84", related="EPSG:4258", related_name="ETRS89",
-         ground="EPSG:1149", ground_name="ETRS89 to WGS 84 (1)", coincide_m=1.0, distance_rate=1.0e-7),
+         ground="EPSG:1149", ground_name="ETRS89 to WGS 84 (1)", coincide_m=1.0, position_m=1.3, distance_rate=1.0e-7),
 )
 
 # Every sentence check can say. A test reads them all.
@@ -54,7 +59,11 @@ TEXTS = {
                        "order of the axes; so no grid plays a part.",
     "none_better": "For this place it lists no operation with a grid that is stated better.",
     "none_known": "For this place it lists no operation with a grid between these two systems.",
-    "gap": "{alt}, {alt_stated}, is registered for this place and {files} is installed, but the file has no value here.",
+    "gap": "{alt}, {alt_stated}, is registered for this place and {files} is at hand, but {lack}.",
+    "gap_related_to": "A grid operation, {alt}, {alt_stated}, leads to {related_name} ({related}), and {files} is at hand, but {lack}.",
+    "gap_related_from": "A grid operation, {alt}, {alt_stated}, starts from {related_name} ({related}), and {files} is at hand, but {lack}.",
+    "lacks_all": "the file has no value here",
+    "lacks_part": "the values of the file end here",
     "reads_itself": "PROJ's network is on, and PROJ reads the parts of the file it needs by itself.",
     # install_grid
     "better_needs": "For this place it also lists {alt}, {alt_stated}{for_area}; that one needs {files}, not installed here.",
@@ -102,6 +111,13 @@ TEXTS = {
     "outside": "Its area of use ({area}) does not hold {points}: {first}.",
     "outside_no_change": "The area of use PROJ gives for {op} ({area}) does not hold {points}: {first}.",
     "outside_look": "The coordinates or the system may not be what you think: look at the order of x and y, the units, and the code of the system.",
+    # check_points, because the grid in use has no value there
+    "no_value": "The file{file} has no value at {points}: PROJ takes that for a shift of zero, and left longitude and latitude as they were.",
+    "part_value": "The values of the file{file} end at {points}: PROJ mixes them with a shift of zero, and part of the shift is missing.",
+    "elsewhere_one": "This point probably lies outside the country the grid is for{of_area}.",
+    "elsewhere_many": "These points probably lie outside the country the grid is for{of_area}.",
+    "without_this_grid": "For this place PROJ also lists {alt}, {alt_stated}, which does without this grid.",
+    "nothing_without_it": "PROJ lists no operation for this place that does without this grid.",
     # undetermined, and the sample
     "no_points": "no points were given",
     "not_finite": "a coordinate is not finite",
@@ -143,12 +159,12 @@ TEXTS = {
     "all_pairs": ", for every pair of neighbours",
     "some_points_beyond": ", at {k:,} of the {n:,} points asked",
     "some_pairs_beyond": ", for {k:,} of the {n:,} pairs of neighbours",
-    "why_related": "the two systems are only stated to coincide to within {coincide:g} m",
     "why_one_point": "it takes two neighbouring points of one group",
     "why_too_many": "there are no distances for more than {most:,} points",
     "why_missing": "a number is missing",
     "why_close": "a difference is closer to it than the allowance",
-    "related_rate": "The verdict on the distance allows up to {rate:g} mm per km for the difference between the two systems.",
+    "why_close_related": "a difference is closer to it than the two systems can differ",
+    "related_allows": "The verdicts allow for how much the two systems can differ: up to {position:g} m in a position, and {rate:g} mm per km in a distance.",
     "ground": "This says how far two routes lie apart, and not whether coordinates are right on the ground.",
     "no_verdict": "For the tolerance of {tolerance}: position and distance not shown, because there is no number in metres here.",
     # why there is no number
@@ -157,6 +173,7 @@ TEXTS = {
     "none_not_at_hand": "No number without {files}: {how}.",
     "none_known": "For this place PROJ lists no operation with a grid to compare with.",
     "none_no_value": "{files} gives no value here.",
+    "none_part_value": "{files} gives no whole value here, because its values end at this place.",
     "none_inverse": "PROJ's way from the coordinates of the target system to longitude and latitude and back does not keep to {allowance} here.",
     "none_no_inverse": "PROJ has no way back from the coordinates of the target system to longitude and latitude.",
     "none_not_asked": "This point was not asked: check asks at most {most:,} points.",
@@ -220,10 +237,11 @@ class RelativeTo:
 class CheckGroup:
     """The points that get the same operation and the same diagnosis.
 
-    `points` are their indices. `status` is one of STATUSES, or "undetermined". `ballpark` and `outside_area` are
-    flags beside it: the operation is a ballpark one; its area of use does not hold the points (False where PROJ
-    gives no area). `operation` is the one in use, `alternative` the one the status points at, None if there is
-    none. `advice` is a code, `message` says it in words. Where the advice is a way to another operation, `way` is
+    `points` are their indices. `status` is one of STATUSES, or "undetermined". `ballpark`, `outside_area` and
+    `no_grid_value` are flags beside it: the operation is a ballpark one; its area of use does not hold the points
+    (False where PROJ gives no area); its grid file has no value at the points, or no whole one, although they lie in
+    the box PROJ has for it. `operation` is the one in use, `alternative` the one the status points at, None if there
+    is none; with `no_grid_value` it is one that does without that grid. `advice` is a code, `message` says it in words. Where the advice is a way to another operation, `way` is
     that way as Python, one Transformer or two to apply in turn, and `way_gives` the operation it gave when check
     ran it at these points.
 
@@ -235,6 +253,7 @@ class CheckGroup:
     status: str
     ballpark: bool
     outside_area: bool
+    no_grid_value: bool
     operation: CheckOperation | None
     alternative: CheckOperation | None
     advice: str
@@ -261,8 +280,9 @@ class CheckResult:
 
     With a tolerance in metres there are two verdicts for the points asked. "within": every difference, with the allowance
     added, is at most the tolerance. "beyond": at least one, with the allowance taken off, is larger. "not shown":
-    everything else, and wherever a number is missing. A verdict says how far two routes lie apart, and not whether
-    coordinates are right on the ground."""
+    everything else, and wherever a number is missing. Where a related system stands in, both verdicts allow for how
+    much the two systems can differ as well. A verdict says how far two routes lie apart, and not whether coordinates are
+    right on the ground."""
     status: str
     groups: tuple
     source_crs: str
@@ -301,7 +321,7 @@ class CheckResult:
         """The result in words, as the command line prints it."""
         lines = []
         for g in self.groups:
-            flags = [w for w, on in (("a ballpark operation", g.ballpark), ("outside its area of use", g.outside_area)) if on]
+            flags = [w for w, on in (("a ballpark operation", g.ballpark), ("outside its area of use", g.outside_area), ("no value in its grid", g.no_grid_value)) if on]
             some = ", ".join(map(str, g.points[:10])) + (f", ... ({len(g.points)} points)" if len(g.points) > 10 else "")
             lines += [("" if self.points_given == 1 else f"point{'s' if len(g.points) > 1 else ''} {some}: ") + g.status
                       + (f" ({', '.join(flags)})" if flags else "") + ("" if g.advice == "none" else f"; advice: {g.advice}")]
@@ -384,6 +404,11 @@ class _Op:
                     if here:
                         self.paths[g.short_name] = g.full_name
         self.grids = tuple(files.values())
+        # every step that takes longitude and latitude through grid files: the steps before it, the step, and the files, in PROJ's own words
+        text = re.split(r"\s+step\s+", (getattr(o, "definition", None) or "").strip())[1:]
+        steps = [(tuple(text[:k]), step, re.search(r"\bgrids=(\S+)", step)) for k, step in enumerate(text) if re.search(r"\bproj=h?gridshift\b", step)]
+        named = [(before, step, [n for n in (n.lstrip("@") for n in names[1].split(",")) if n != "null"]) for before, step, names in steps if names]
+        self.grid_steps = tuple((before, step, " and ".join(names)) for before, step, names in named if names)
 
     changes_datum = property(lambda self: bool(self.key))
     usable = property(lambda self: all(g.installed or g.read_by_proj for g in self.grids))
@@ -533,7 +558,7 @@ class _Asker:
 
     def __init__(self, source, target, xy):
         self.source, self.target, self.xy = source, target, xy
-        self._read, self._lists, self._alone = {}, {}, {}
+        self._read, self._lists, self._alone, self._steps = {}, {}, {}, {}
         self.in_use, self.other = {}, {}                     # point: its coordinates by the operation in use, and by the alternative
         self.related = self._related()
         self.lon, self.lat = self._degrees()
@@ -564,6 +589,48 @@ class _Asker:
         a geographic one, also where the source is projected: then longitude and latitude, with the two systems taken as equal."""
         x, y = (self.lon, self.lat) if side == "source" else self.xy.T
         return x[idx].tolist(), y[idx].tolist()              # lists: some versions of pyproj take an array of one for a number
+
+    def lacking(self, op, x, y) -> list:
+        """For each of these points, given in the coordinates the operation starts from: None where every grid file it goes through
+        has a value; else the name of the first that has not, and whether PROJ mixes a value with zero there.
+
+        Some files hold a box around a country, with zero in every node well outside it. PROJ takes that for a shift of zero. So a
+        file has no value where the shift of its step, asked by itself, is zero. In the cells between, which mix empty nodes
+        with filled ones, the shift runs from its full size to zero within a cell: far steeper than between two values. It has to
+        be steep on both sides of the point, since there can be a jump at the edge between two grids of one file."""
+        out = [None] * len(x)
+        for before, step, name in op.grid_steps:
+            to_degrees = "proj=unitconvert xy_in=rad xy_out=deg"
+            at = self._pipeline(*before, to_degrees).transform(list(x), list(y), errcheck=False)
+            at = np.array(at, dtype=float)
+            with np.errstate(invalid="ignore"):
+                if not (np.isfinite(at).all(axis=0) & (np.abs(at[0]) <= 720) & (np.abs(at[1]) <= 90)).any():
+                    continue                                 # a grid that is not one of longitude and latitude
+            alone = self._pipeline("proj=unitconvert xy_in=deg xy_out=rad", step, to_degrees)
+            order = np.lexsort((at[0], np.round(at[1], 1)))  # by place: PROJ keeps few tiles of a large file in memory
+
+            def shift(east=0.0, north=0.0):
+                p, q = at + np.array([[east], [north]]), np.full(at.shape, math.nan)
+                q[:, order] = np.array(alone.transform(p[0, order].tolist(), p[1, order].tolist(), errcheck=False), dtype=float) - p[:, order]
+                return q
+
+            here, scale, steep = shift(), np.array([np.cos(np.radians(at[1])), np.ones(at.shape[1])]), np.zeros(at.shape[1])
+            with np.errstate(invalid="ignore"):
+                for k, side in enumerate(((SIDE, 0.0), (0.0, SIDE))):
+                    either = [np.hypot(*((shift(sign * side[0], sign * side[1]) - here) * scale)) / (SIDE * scale[k]) for sign in (-1, 1)]
+                    steep = np.fmax(steep, np.minimum(*either))
+                none = (np.abs(here) < NO_SHIFT).all(axis=0)
+            for i in np.nonzero(none | (steep > STEEPEST))[0]:
+                out[i] = out[i] or (name, not none[i])
+        return out
+
+    def _pipeline(self, *steps):
+        """A Transformer of these steps, made once."""
+        from pyproj import Transformer
+        text = " step ".join(("proj=pipeline", *steps))
+        if text not in self._steps:
+            self._steps[text] = Transformer.from_pipeline(text)
+        return self._steps[text]
 
     def read(self, o) -> _Op:
         from pyproj.exceptions import CRSError, ProjError
@@ -672,14 +739,20 @@ class _Verdict:
     alternative: _Candidate | None = None
     missing: _Candidate | None = None         # a better operation whose file is missing, beside an alternative that is at hand
     gap: _Candidate | None = None             # an operation whose file is here and has no value at the point
+    gap_ends: bool = False                    # the values of that file end there: PROJ mixes them with zero
+    lacks: tuple | None = None                # the file of the operation in use that has no value there, and whether its values end there
 
 
 def _settle(asker, used: _Op, idx, found) -> list:
     """The verdict at each point of one place."""
     if not used.changes_datum:
         return [_Verdict("no_datum_change")] * len(idx)
-    grids = [c for c in found if c.op.grids and c.op.key != used.key and np.all(c.op.holds(asker.lon[idx], asker.lat[idx]))]
-    value, result = {}, {}                                   # an operation whose files are at hand is run: a file can have a gap inside its area of use
+    found = [c for c in found if np.all(c.op.holds(asker.lon[idx], asker.lat[idx]))]
+    grids = [c for c in found if c.op.grids and c.op.key != used.key]
+    own = {g.name for g in used.grids}
+    without = [c for c in found if not c.op.grids and c.side is None and c.op.changes_datum and not c.op.ballpark] if own else []
+    used_lacks = asker.lacking(used, *asker.start(idx, None)) if own else [None] * len(idx)
+    value, result, lacks = {}, {}, {}                        # an operation whose files are at hand is run: a file can have a gap inside its area of use
     for k, c in enumerate(grids):
         if c.op.usable and c.run is not None:
             x, y = asker.start(idx, c.side)
@@ -690,6 +763,9 @@ def _settle(asker, used: _Op, idx, found) -> list:
                 if "network" in asker.why_not(c.run, x[p], y[p]).lower():        # no answer from the network, which is not a gap in the file
                     del value[k]
                     grids[k] = replace(c, op=c.op.without_network(), run=None)
+                    continue
+            lacks[k] = asker.lacking(c.op, x, y)
+            value[k] &= [lack is None for lack in lacks[k]]
     order = sorted(range(len(grids)), key=lambda k: _rank(grids[k]))
     direct = [k for k in order if grids[k].side is None]
     better = [k for k in direct if _better(grids[k].op, used)]
@@ -698,14 +774,19 @@ def _settle(asker, used: _Op, idx, found) -> list:
     for p in range(len(idx)):
         has = lambda k: k in value and value[k][p]
         here = next((k for k in better if has(k)), None)
-        gap = next((grids[k] for k in direct if k in value and not value[k][p]), None)
+        gaps = [k for k in direct + [k for k in order if grids[k].side is not None] if k in value and not value[k][p]]
+        gap = dict(gap=grids[gaps[0]], gap_ends=bool(lacks[gaps[0]][p] and lacks[gaps[0]][p][1])) if gaps else {}
         other = related = None
-        if here is not None:
+        if used_lacks[p] is not None:                        # then the operation in use is no measure for the others: the best of those that do without its grid
+            rest = without + [grids[k] for k in direct if has(k) and not own & {g.name for g in grids[k].op.grids}]
+            v = _Verdict("grid_used", min(rest, key=_rank, default=None), lacks=used_lacks[p])
+            here = None
+        elif here is not None:
             v = _Verdict("better_installed", grids[here], missing if missing is not None and _better(missing.op, grids[here].op) else None)
         elif missing is not None:
             v = _Verdict("grid_missing", missing)
         elif used.grids:
-            v = _Verdict("grid_used", gap=gap if gap is not None and _better(gap.op, used) else None)
+            v = _Verdict("grid_used", **gap) if gap and gap["gap"].side is None and _better(gap["gap"].op, used) else _Verdict("grid_used")
         else:
             by_scope = sorted((k for k in direct if k not in better), key=lambda k: _rank(grids[k], used))
             other = next((k for k in by_scope if grids[k].op.missing or has(k)), None)
@@ -715,7 +796,7 @@ def _settle(asker, used: _Op, idx, found) -> list:
             elif not direct and related is not None:
                 v = _Verdict("grid_to_related_system", grids[related])
             else:
-                v = _Verdict("no_grid_known", gap=gap)
+                v = _Verdict("no_grid_known", **gap)
         chosen = next((k for k in (here, other, related) if k is not None and grids[k] is v.alternative), None)
         if chosen is not None and has(chosen):
             asker.other[int(idx[p])] = tuple(result[chosen][:, p].tolist())
@@ -769,6 +850,10 @@ def _passes(asker, transformer, pair, idx, xy):
         if op is None or op.ballpark or not bool(op.holds(asker.lon[i], asker.lat[i])):
             return None
         out.append((op, to))
+    for key in {op.key for op, _ in out if op.grids}:        # and every file it goes through has a value there
+        at = [k for k, (op, _) in enumerate(out) if op.key == key]
+        if any(asker.lacking(out[at[0]][0], *np.asarray(xy)[at].T)):
+            return None
     return out
 
 
@@ -875,6 +960,12 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         lacking = v.missing or (v.alternative if v.status == "grid_missing" else None)
         return "avoid_ballpark", s + ([_missing_too(lacking.op, "" if default(lacking) else T["and_not_by_default"])] if lacking else [])
 
+    if v.lacks is not None:
+        file, ends = v.lacks
+        say.update(file=" " + file if len(used.grids) > 1 else "", of_area=f" ({_area(used)})" if used.area else "")      # one file has just been named
+        return "check_points", [T["uses_grid"].format(**say), *more] + [T[k].format(**say) for k in (
+            "part_value" if ends else "no_value", "elsewhere_many" if len(idx) > 1 else "elsewhere_one", "without_this_grid" if alt else "nothing_without_it")]
+
     if v.status == "better_installed":
         s = [T["uses"].format(**say), *more, T["better_is_here"].format(**{**say, "files": _files(alt.grids)})]
         s.append(T["no_way" if way is None else "two_steps_give" if two else "way"].format(**say))
@@ -915,7 +1006,9 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         return "none", [T["no_datum_change"]]
     s = [T["uses_grid"].format(**say), T["none_better"]] if v.status == "grid_used" else [T["uses"].format(**say), T["none_known"]]
     if v.gap is not None:
-        s[-1] = T["gap"].format(alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids))
+        entry = {} if v.gap.side is None else asker.related[0]
+        s[-1] = T["gap" if v.gap.side is None else "gap_related_to" if v.gap.side == "target" else "gap_related_from"].format(
+            **entry, alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=T["lacks_part" if v.gap_ends else "lacks_all"])
     if any(g.read_by_proj for g in used.grids):
         s.insert(1, T["reads_itself"])
     return "none", s
@@ -997,7 +1090,7 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
 
     def unsettled(idx, reason):
         text = reason if reason.startswith("pyproj") else reason[0].upper() + reason[1:]
-        return CheckGroup(tuple(int(i) for i in idx), UNDETERMINED, False, False, None, None, "none", text + ".")
+        return CheckGroup(tuple(int(i) for i in idx), UNDETERMINED, False, False, False, None, None, "none", text + ".")
 
     def nothing(reason):                                     # no point has an answer
         groups = [(unsettled(range(len(xy)), reason), None, None)] if len(xy) else []
@@ -1063,6 +1156,8 @@ def _route(asker, used: _Op, v: _Verdict, way, network) -> _Route:
     """What the operation in use is compared with. The alternative the status names, if its files are at hand; for a
     ballpark operation without that, the way check found; else nothing, and the reason."""
     T, alt = TEXTS, v.alternative
+    if v.lacks is not None:
+        return _Route(none=_no_value([v.lacks[0]], v.lacks[1]))
     by_way = () if way is None or not used.ballpark else way.gives if isinstance(way.gives, tuple) else (way.gives,)
     if alt is not None and alt.op.usable:
         return _Route((alt.op,), asker.other, alt.side, alt.op.key == tuple(k for op in by_way for k in op.key))
@@ -1071,7 +1166,7 @@ def _route(asker, used: _Op, v: _Verdict, way, network) -> _Route:
     if v.status in ("no_datum_change", "grid_used"):
         return _Route(none=T["none_" + v.status])
     if v.gap is not None and alt is None:
-        return _Route(none=_no_value(v.gap.op.grids))
+        return _Route(none=_no_value(v.gap.op.grids, v.gap_ends))
     if alt is not None:
         lost = alt.op.missing
         how = (_how(alt.op) if alt.op.elsewhere or any(g.url is None for g in lost)
@@ -1080,8 +1175,8 @@ def _route(asker, used: _Op, v: _Verdict, way, network) -> _Route:
     return _Route(none=T["none_known"])
 
 
-def _no_value(grids) -> str:
-    text = TEXTS["none_no_value"].format(files=_files(grids) if grids else "the other route")
+def _no_value(grids, ends=False) -> str:
+    text = TEXTS["none_part_value" if ends else "none_no_value"].format(files=_files(grids) if grids else "the other route")
     return text[0].upper() + text[1:]
 
 
@@ -1113,7 +1208,7 @@ def _groups(asker, default, unsettled, network) -> list:
         parts = asker.by_place(idx) if op.changes_datum else [(idx, ())]
         for part, found in parts:
             for i, v in zip(part, _settle(asker, op, part, found)):
-                key = (op.key, v.status, flag[int(i)]) + tuple(c and (c.op.key, c.side) for c in (v.alternative, v.missing, v.gap))
+                key = (op.key, v.status, flag[int(i)], v.lacks, v.gap_ends) + tuple(c and (c.op.key, c.side) for c in (v.alternative, v.missing, v.gap))
                 same.setdefault(key, (op, v, flag[int(i)], []))[3].append(int(i))
     for op, v, outside, idx in same.values():
         idx = np.array(sorted(idx))
@@ -1128,7 +1223,7 @@ def _groups(asker, default, unsettled, network) -> list:
             other = v.alternative
             names = {} if other is None or other.side is None else {other.side + "_crs": asker.related[0]["related"]}
             gives = None if way is None else way.gives.public() if len(way.code) == 1 else _joined(way.gives)
-            group = CheckGroup(tuple(int(i) for i in part), v.status, op.ballpark, bool(outside), op.public(), other.op.public(**names) if other else None,
+            group = CheckGroup(tuple(int(i) for i in part), v.status, op.ballpark, bool(outside), v.lacks is not None, op.public(), other.op.public(**names) if other else None,
                                advice, " ".join(sentences), way.code if way else None, gives)
             out.append((group, _route(asker, op, v, way, network)))
     return out
@@ -1203,8 +1298,8 @@ def _in_metres(asker, found, given, sampled, tolerance) -> tuple:
             position[at] = np.round(np.where(good, ruler.between(places[0][at], places[1][at]), math.nan), 6)
             why = [None if there and ok else T["none_inverse"].format(allowance=_m(ALLOWANCE_M)) if there else _no_value(_grids(route.ops))
                    for ok, there in zip(np.isfinite(position[at]), value)]
-            if route.side is not None and tolerance is not None and tolerance < entry["coincide_m"]:
-                allowance[at] = math.inf                     # the two systems are only stated to coincide to within more than that
+            if route.side is not None:
+                allowance[at] += entry["position_m"]         # as for a distance: what the two systems can differ
         for i, w in zip(at.tolist(), why):
             reason[i] = w
 
@@ -1329,13 +1424,13 @@ def _verdicts_in_words(entry, position, allowance, distance, apart, tolerance, s
         many = len(numbers) > 1
         with np.errstate(invalid="ignore"):
             beyond = int((np.abs(numbers) - extra > tolerance).sum())
-        why = ("why_related" if np.isinf(extra).any() else "why_missing" if np.isnan(numbers).any() else "why_close") if len(numbers) else "why_too_many" if sampled else "why_one_point"
+        why = ("why_missing" if np.isnan(numbers).any() else "why_close" if entry is None else "why_close_related") if len(numbers) else "why_too_many" if sampled else "why_one_point"
         say[what] = T[_judge(numbers, extra, tolerance)].format(
-            why=T[why].format(coincide=entry["coincide_m"] if entry else 0, most=MOST_POINTS),
+            why=T[why].format(most=MOST_POINTS),
             all_of=T["all_" + unit] if many else "", some_of=T[f"some_{unit}_beyond"].format(k=beyond, n=len(numbers)) if many else "")
     s = [T["verdicts"].format(tolerance=f"{tolerance:g} m", **say)]
-    if entry is not None and len(distance):
-        s.append(T["related_rate"].format(rate=entry["distance_rate"] * 1e6))
+    if entry is not None:
+        s.append(T["related_allows"].format(position=entry["position_m"], rate=entry["distance_rate"] * 1e6))
     return s + [T["ground"]]
 
 

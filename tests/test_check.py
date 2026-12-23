@@ -470,6 +470,123 @@ def test_a_file_with_a_gap_is_not_better(only_grids):
     assert CANADA not in [f.name for f in g.alternative.grids] and g.alternative.accuracy_m == 0.15
 
 
+# --------------------------------------------------------------------------- a grid file without a value at the point
+# The Austrian file is a box with zero in every node well outside the country, and EPSG's area of use is the same box. PROJ takes zero
+# for a shift of zero, uses the grid, and gives the coordinates back as they were, 60 to 84 m from the other operation.
+EMPTY = {"Rosenheim": (12.13, 47.856), "Bolzano": (11.35, 46.50), "Maribor": (15.645, 46.557)}
+FILLED = {"Innsbruck": (11.40, 47.27), "Berchtesgaden": (13.0, 47.60)}                       # the second lies in Germany, and has a value
+BAND = (12.14847, 47.78819)                                                                  # in a cell of the file with two empty and two filled nodes
+
+
+@pytest.mark.parametrize("a, b", [(4312, 4258), (4258, 4312), (31287, 3416)])
+@pytest.mark.parametrize("place", EMPTY)
+def test_the_grid_in_use_has_no_value_at_the_point(place, a, b, only_grids):
+    only_grids(AT)
+    p = at(a, *EMPTY[place])
+    r = check(a, b, p, tolerance=100.0)
+    g = r.groups[0]
+    there = Transformer.from_crs(b, CRS(b).geodetic_crs, always_xy=True).transform(*Transformer.from_crs(a, b, always_xy=True).transform(*p))
+    assert there == pytest.approx(EMPTY[place], abs=1e-9)      # PROJ left longitude and latitude as they were
+    assert (g.status, g.no_grid_value, g.outside_area, g.ballpark, g.advice) == ("grid_used", True, False, False, "check_points")
+    assert g.operation.codes == ("EPSG:9910",) and g.alternative.codes == ("EPSG:1619",) and not g.alternative.uses_grid
+    assert "The file has no value at this point: PROJ takes that for a shift of zero, and left longitude and latitude as they were." in g.message
+    assert (r.position_difference_m, r.position_reason, r.position_verdict) == ((None,), (f"The grid {AT} gives no value here.",), "not shown") and g.kind is None
+
+
+def test_the_message_where_the_grid_has_no_value(only_grids):
+    """Word for word, at Rosenheim. Without another operation the last sentence says so."""
+    only_grids(AT)
+    r = check(4312, 4258, EMPTY["Rosenheim"])
+    assert r.groups[0].message == (
+        f"PROJ uses MGI to ETRS89 (8), stated at 0.14 m, with the grid {AT}. The file has no value at this point: PROJ takes that for a shift of zero, and left "
+        "longitude and latitude as they were. This point probably lies outside the country the grid is for (Austria). For this place PROJ also lists MGI to ETRS89 (1), "
+        "stated at 1.5 m, which does without this grid.")
+    assert str(r).startswith("grid_used (no value in its grid); advice: check_points\n")
+    many = check(4312, 4258, list(EMPTY.values())).groups[0].message
+    assert "has no value at these points" in many and "These points probably lie outside the country" in many
+    assert "lists no operation for this place that does without this grid" in _check.TEXTS["nothing_without_it"]
+
+
+@pytest.mark.parametrize("place", EMPTY)
+def test_a_grid_without_a_value_is_no_alternative(place, only_grids):
+    """MGI to WGS 84: the grid of the related system is not advised where it has no value, and there is no number."""
+    only_grids(AT)
+    r = check(4312, 4326, EMPTY[place])
+    g = r.groups[0]
+    assert (g.status, g.advice, g.alternative, g.no_grid_value, g.kind) == ("no_grid_known", "none", None, False, None)
+    assert g.message == (f"PROJ uses MGI to WGS 84 (3), stated at 1.5 m. A grid operation, MGI to ETRS89 (8), stated at 0.14 m, leads to ETRS89 (EPSG:4258), and the grid {AT} is at hand, "
+                         "but the file has no value here.")
+    assert (r.position_difference_m, r.position_reason) == ((None,), (f"The grid {AT} gives no value here.",))
+
+
+@pytest.mark.parametrize("place", FILLED)
+def test_a_place_with_a_value_stays_as_it_was(place, only_grids):
+    only_grids(AT)
+    for a, b in ((4312, 4258), (4258, 4312)):
+        g = check(a, b, FILLED[place]).groups[0]
+        assert (g.status, g.no_grid_value, g.outside_area, g.advice, g.alternative) == ("grid_used", False, False, "none", None)
+    r = check(4312, 4326, FILLED[place])
+    assert (r.status, r.groups[0].advice) == ("grid_to_related_system", "use_related_system") and 0.3 < r.position_difference_m[0] < 0.6
+
+
+def test_where_the_values_of_a_file_end(only_grids):
+    """A band one cell wide mixes empty nodes with filled ones: part of the shift of about 100 m is missing. Backwards PROJ does not get to
+    an end there and takes the other operation."""
+    only_grids(AT)
+    r = check(4312, 4258, BAND)
+    g = r.groups[0]
+    assert (g.status, g.no_grid_value, g.advice) == ("grid_used", True, "check_points") and "The values of the file end at this point: PROJ mixes them with a shift of zero, and part of the shift is missing." in g.message
+    assert r.position_reason == (f"The grid {AT} gives no whole value here, because its values end at this place.",)
+    moved = Transformer.from_crs(4312, 4258, always_xy=True).transform(*BAND)
+    whole = Transformer.from_crs(4312, 4258, always_xy=True).transform(*FILLED["Innsbruck"])
+    size = lambda p, q: Geod(GRS80).inv(*p, *q)[2]
+    assert 20 < size(BAND, moved) < 60 < size(FILLED["Innsbruck"], whole)
+    g = check(4312, 4326, BAND).groups[0]
+    assert (g.status, g.alternative) == ("no_grid_known", None) and g.message.endswith("is at hand, but the values of the file end here.")
+    g = check(4258, 4312, BAND).groups[0]
+    assert (g.status, g.no_grid_value, g.operation.codes) == ("no_grid_known", False, ("EPSG:1619",)) and "but the file has no value here" in g.message
+    groups = check(4312, 4258, [EMPTY["Rosenheim"], BAND, FILLED["Innsbruck"]]).groups
+    assert [(g.points, g.no_grid_value) for g in groups] == [((0,), True), ((1,), True), ((2,), False)]
+
+
+def test_only_the_step_of_the_grid_is_asked(only_grids):
+    """Not the whole chain, and neither a jump between two grids of one file nor a small shift is taken for a gap."""
+    only_grids(AT, "au_icsm_National_84_02_07_01.tif", "ch_swisstopo_CHENyx06a.tif")
+
+    def lacking(name, lon, lat, before="proj=unitconvert xy_in=deg xy_out=rad"):
+        op = type("Op", (), dict(grid_steps=(((before,), f"proj=hgridshift grids={name}", name),)))
+        return _check._Asker(CRS(4326), CRS(4326), np.array([[lon, lat]])).lacking(op, [lon], [lat])
+
+    assert lacking(AT, *EMPTY["Maribor"]) == [(AT, False)] and lacking(AT, *BAND) == [(AT, True)] and lacking(AT, *FILLED["Berchtesgaden"]) == [None]
+    # 0.4 m from the edge of a grid: the shift changes by 1.2 m on one side of the point, and hardly on the other
+    au, lon, lat = "au_icsm_National_84_02_07_01.tif", 122.749996, -18.041843
+    t = Transformer.from_pipeline(f"+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad +step +proj=hgridshift +grids={au} +step +proj=unitconvert +xy_in=rad +xy_out=deg")
+    here, beyond = (np.subtract(t.transform(x, lat), (x, lat)) * (106e3, 111e3) for x in (lon, lon + 1e-5))
+    assert math.dist(here, beyond) > 1.0 and lacking(au, lon, lat) == [None]
+    bern = Transformer.from_crs(21781, 4149, always_xy=True).transform(600000, 200000)
+    assert lacking("ch_swisstopo_CHENyx06a.tif", *bern) == [None]                             # a shift of 0.08 m
+    assert lacking(AT, 4500000.0, 5300000.0, before="proj=noop") == [None]                    # not longitude and latitude: nothing is said
+
+
+def test_a_null_grid_is_no_file(only_grids):
+    """The old way to say "no shift". By itself it is no grid; at the end of a list it gives a shift of zero where no file has a value."""
+    only_grids(CONUS)
+    r = check("+proj=merc +a=6378137 +b=6378137 +nadgrids=@null +no_defs", 4326, (490000.0, 6600000.0))
+    assert not r.groups[0].no_grid_value and not (r.groups[0].operation and r.groups[0].operation.uses_grid)
+    nad27 = f"+proj=longlat +ellps=clrk66 +nadgrids=@{CONUS},@null +no_defs"
+    here, elsewhere = (check(nad27, 4326, p).groups[0] for p in ((-100.0, 40.0), (11.4, 47.27)))
+    assert [g.name.lstrip("@") for g in here.operation.grids] == [CONUS] and not here.no_grid_value
+    assert elsewhere.no_grid_value and elsewhere.advice == "check_points" and "has no value at this point" in elsewhere.message
+
+
+def test_a_way_goes_through_no_file_without_a_value(only_grids):
+    only_grids(AT)
+    t = Transformer.from_crs(4312, 4258, always_xy=True)
+    for p, passes in ((EMPTY["Bolzano"], False), (BAND, False), (FILLED["Innsbruck"], True)):
+        asker = _check._Asker(CRS(4312), CRS(4258), np.array([p]))
+        assert (_check._passes(asker, t, (asker.source, asker.target), np.array([0]), asker.xy) is not None) == passes
+
+
 # ------------------------------------------------------------------------------------------------ points and systems
 def test_no_points_and_points_that_are_none(only_grids):
     only_grids()
@@ -899,11 +1016,19 @@ def test_one_verdict_for_several_points(only_grids):
 
 
 def test_the_verdicts_between_wgs_84_and_etrs89(only_grids):
-    """On a position none below 1 m, the figure of EPSG:1149; on a distance with 0.1 mm per km added to the allowance."""
+    """How much the two systems can differ is added to the allowance: 1.3 m for a position, 0.1 mm per km for a distance. The number and
+    the allowance beside it stay as they are."""
     only_grids(FR)
-    paris = at(27572, 2.3, 48.8)                                # 1.358 m
-    assert [check(27572, 4326, paris, tolerance=t).position_verdict for t in (0.001, 0.999, 1.0, 1.3, 1.4)] == ["not shown", "not shown", "beyond", "beyond", "within"]
-    assert "position not shown, because the two systems are only stated to coincide to within 1 m;" in check(27572, 4326, paris, tolerance=0.999).groups[0].message
+    paris = at(27572, 2.3, 48.8)
+    r = check(27572, 4326, paris)
+    d, more = r.position_difference_m[0], 1.3 + 0.00005
+    assert 1.357 < d < 1.359 and r.groups[0].allowance_m == 0.00005
+    verdict = lambda t: check(27572, 4326, paris, tolerance=t).position_verdict
+    assert [verdict(t) for t in (d + more + 1e-6, d + more - 1e-6, 1.4, 1.0, 0.5, d - more + 1e-6, d - more - 1e-6)] == ["within"] + ["not shown"] * 5 + ["beyond"]
+    message = check(27572, 4326, paris, tolerance=1.0).groups[0].message
+    assert "position not shown, because a difference is closer to it than the two systems can differ;" in message
+    assert message.count("The verdicts allow for how much the two systems can differ: up to 1.3 m in a position, and 0.1 mm per km in a distance.") == 1
+    assert "how much the two systems can differ" not in check(27572, 4326, paris).groups[0].message                       # no tolerance, no verdict
     far = [at(27572, 0.0, 47.0), at(27572, 5.0, 47.0)]
     d = abs(check(27572, 4326, far).distance_difference_m[0])
     length = Geod(NTF).inv(0.0, 47.0, 5.0, 47.0)[2]
@@ -964,9 +1089,9 @@ def test_the_message_for_belgium_to_wgs_84(only_grids):
     assert one(31370, 4326, 4.4, 50.9).message == diagnosis + metres
     points = [at(31370, 4.4, 50.9), at(31370, *east(4313, 4.4, 50.9))]
     assert check(31370, 4326, points, tolerance=0.05).groups[0].message == diagnosis + metres.replace("0.143 m apart at this point", "0.143 m apart at the first point and 0.155 m at the second") + (
-        " The distance between the two points is 15.0 mm shorter by the operation in use. For the tolerance of 0.05 m: position not shown, because the two systems are only "
-        "stated to coincide to within 1 m; distance within. The verdict on the distance allows up to 0.1 mm per km for the difference between the two systems. This says how "
-        "far two routes lie apart, and not whether coordinates are right on the ground.")
+        " The distance between the two points is 15.0 mm shorter by the operation in use. For the tolerance of 0.05 m: position not shown, because a difference is closer to it "
+        "than the two systems can differ; distance within. The verdicts allow for how much the two systems can differ: up to 1.3 m in a position, and 0.1 mm per km in a "
+        "distance. This says how far two routes lie apart, and not whether coordinates are right on the ground.")
 
 
 def test_scopes_are_given_and_nothing_is_recommended(only_grids):
@@ -1017,6 +1142,9 @@ def test_the_words_about_proj_pyproj_and_epsg(only_grids):
     if have_grid(BE):
         only_grids(BE)
         read["Belgium with its grid"] = str(check(31370, 4326, [at(31370, 4.4, 50.9), at(31370, 4.5, 50.9)], tolerance=0.01))
+    if have_grid(AT):
+        only_grids(AT)
+        read["where a grid has no value"] = " ".join(str(check(a, b, [EMPTY["Rosenheim"], BAND], tolerance=0.01)) for a, b in ((4312, 4258), (4312, 4326)))
     assert len(read) > 120
     for name, text in read.items():
         assert not FORBIDDEN.search(text), (name, FORBIDDEN.search(text)[0], text[:200])

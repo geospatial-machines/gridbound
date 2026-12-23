@@ -91,10 +91,10 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
 
     A system is given as text or as a number: "EPSG:31370", "31370" or 31370. `points` are [x, y] in the source
     system, easting or longitude first. The points of a group have the same operation and the same diagnosis:
-    `status`, the flags `ballpark` and `outside_area`, the `operation` in use, the `alternative` the status points
-    at with its grid files, an `advice` code, and a `message` that says it in words. `way` is Python that gives
-    another operation; it was run at these points. A stated accuracy is EPSG's figure for an operation, not something
-    measured at the points.
+    `status`, the flags `ballpark`, `outside_area` and `no_grid_value` (the grid file in use has no value there), the
+    `operation` in use, the `alternative` the status points at with its grid files, an `advice` code, and a `message`
+    that says it in words. `way` is Python that gives another operation; it was run at these points. A stated accuracy
+    is EPSG's figure for an operation, not something measured at the points.
 
     In metres, one entry per point: `position_difference_m`, how far apart the two routes put it. One entry less:
     `distance_difference_m`, the distance from a point to the next by the operation in use, minus the same by the
@@ -117,7 +117,7 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
 
 
 def _said_once(d: dict) -> None:
-    """Takes out of an answer of check what stands in it elsewhere, and what is null in an operation."""
+    """Takes out of an answer of check what stands in it elsewhere, and what is null in an operation or a grid file."""
     for k in ("position_reason", "distance_reason"):
         first = {}
         d[k] = [why if why is None or first.setdefault(why, i) == i else f"as at {first[why]}" for i, why in enumerate(d[k])] if any(d[k]) else []
@@ -127,10 +127,10 @@ def _said_once(d: dict) -> None:
             other["operation"] = next((f"as {name}" for name, op in (("alternative", alt), ("way_gives", gives)) if op and op["name"] == other["operation"]), other["operation"])
         if gives and gives == alt:
             g["way_gives"] = "as alternative"
-        for op in (g["operation"], alt, gives):
-            for side in ("source_crs", "target_crs"):
-                if op and op[side] is None:
-                    del op[side]
+        for entry, fields in [(op, ("source_crs", "target_crs")) for op in (g["operation"], alt, gives) if op] + [(f, ("sha256", "url")) for f in (other or {}).get("grids", ())]:
+            for field in fields:
+                if entry[field] is None:
+                    del entry[field]
 
 
 def _crs(s):

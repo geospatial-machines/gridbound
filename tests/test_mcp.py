@@ -50,6 +50,9 @@ def test_check_transformation_gives_the_same_fields(only_grids):
     assert (d["position_verdict"], d["distance_verdict"], d["tolerance_m"]) == ("beyond", "not shown", 5.0)
     assert d["position_difference_m"] == list(r.position_difference_m) and d["groups"][0]["kind"] == "computed without a grid" and d["groups"][0]["message"] == r.groups[0].message
     assert ms.check_transformation(31370, 99999, [p])["status"] == "undetermined"
+    only_grids("at_bev_AT_GIS_GRID_2021_09_28.tif")
+    g = ms.check_transformation(4312, 4258, [[12.13, 47.856]])["groups"][0]
+    assert (g["status"], g["no_grid_value"], g["advice"]) == ("grid_used", True, "check_points") and "The file has no value at this point" in g["message"]
 
 
 def test_an_answer_stays_short(only_grids):
