@@ -1,0 +1,216 @@
+# Using gridbound in detail
+
+This is the detail behind the [`README.md`](https://github.com/geospatial-machines/gridbound/blob/main/README.md). Where another document already says something, this one links to it.
+
+## The rounding of areas
+
+The area bound concerns exact areas. It bounds the difference between two areas as numbers. A plain shoelace sum on projected coordinates has a rounding error of its own, and for a small polygon that is more than the bound. Measured: the area of a square in Iowa was off by 2.4e-4 m², and in [`tests/test_figures.py`](https://github.com/geospatial-machines/gridbound/blob/main/tests/test_figures.py) the rounding of a plain sum alone exceeds the bound for 95 of 200 squares of one square metre.
+
+**Subtract a local origin first**, the first vertex for instance, from every coordinate. `area_m2` is computed that way. [`docs/METHOD.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/METHOD.md#direction-and-area), under "Direction and area", says how large the rounding error is before and after that.
+
+## The two kinds of result
+
+Each result says in `r.kind` which of the two kinds it is.
+
+- **What each kind means, and what it does not mean:** [`docs/METHOD.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/METHOD.md#the-two-kinds-of-result), under "The two kinds of result".
+- **The eight assumptions behind `"interval-checked"`:** [`docs/PROOF.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/PROOF.md#6-assumptions), section 6.
+- **Who has read the argument:** AI models. [`docs/PROOF.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/PROOF.md) says at its start what each reading covered and what it did not, and [`docs/proof/REVIEW.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/proof/REVIEW.md) lists the 22 findings of the second one, with what was done about each.
+
+## How the default grid is chosen
+
+Most operations have a table against one grid file; `r.grid_choice` is then "the only grid with a table for this operation". Some have tables against two or three: NAD27 in Canada has the national grid, a provincial grid in Saskatchewan and in Quebec, and south of the border the grid of the USA.
+
+**The default is the first grid, in PROJ's ranking, among the grids this package has a table for.** PROJ itself may take another operation, depending on the grids installed. **There is no fall-back** to another grid. [`docs/TABLES.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/TABLES.md#how-a-table-is-tied-to-its-setting), under "How a table is tied to its setting", gives the ranking, how to name a grid, what the default is not, and what it costs that there is no fall-back.
+
+**The northern USA needs `grid=`.** The area of use of the Canadian transformation is a box that reaches down to 40°N, and there it ranks before the grid of the USA (stated 2 m against 5 m). Its table is validated in Canada only. So for the coarse operations that have a table against both grids, a question between 40°N and the border gets no bound by default, and the reason says to ask with `grid="us_noaa_conus.tif"`. That is 45% of the validated area of those US tables. South-east Alaska, east of 141°W, is in the same position (49% of the validated area of the Alaska tables concerned).
+
+## The reasons for no bound
+
+`bound_m` is `None` (nan in the array forms), and `reason` is one of:
+
+| Reason | When |
+|---|---|
+| no table for this pair of systems | the two systems, in this direction, have no table |
+| no table for this operation between these systems | the systems are known, the operation is not |
+| only the block table of this operation is installed | Baden-Württemberg: ask with `table="block"`, or build the full table locally |
+| no table of this variant for this operation | `table="block"` where there is no block table |
+| no table for this operation against the grid named | when `grid=` is given |
+| the default grid here, X, has no bound (the reason); Y has one: ask with grid="Y" | several grids have a table and the default one has no bound at these points; no other grid answers in its place |
+| the points have different default grids | the points of one question lie in the areas of use of different grids |
+| the table was built for another edition of the grid than the one named | when `grid_sha256=` is given |
+| PROJ here defines the coarse operation differently from the one the table was built with | the check at run time |
+| PROJ here does not list the coarse operation the table was built with | the check at run time |
+| PROJ here does not know one of the two coordinate systems of the table | the check at run time; with PROJ 9.5.1 this is so for Puerto Rico's ESRI:103991 |
+| the coarse operation could not be compared with PROJ's own here | the check at run time |
+| a point lies outside the validated area | the point is in the table but not in a cell where the table was validated: at sea, across a border |
+| a point lies outside the table | the table has no cell at that point |
+| the points lie in different tables of this operation | for example in two UTM zones |
+| the segment leaves the table / the segment crosses a cell without a rate | a cell above the ceiling of 2,677 ppm has no rate |
+| the two points coincide / a polygon needs at least three vertices | a direction needs two different points, an area at least three vertices |
+| a coordinate is not finite | a coordinate is nan or infinite |
+
+The validated area is the set of grid cells whose centre lies onshore in the country, state or province. All points must lie in it. A segment between them may cross other cells, as it did in the validation.
+
+The check at run time compares the definition of the coarse operation in the table with that of the installed PROJ: [`docs/TABLES.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/TABLES.md#how-a-table-is-tied-to-its-setting), under "How a table is tied to its setting".
+
+## The regions
+
+`gridbound.available()` lists the operations, and [`docs/OPERATIONS.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/OPERATIONS.md) describes each.
+
+| Region | From | To | Coarse operations | Opposite direction |
+|---|---|---|---|---|
+| Belgium | EPSG:31370 | EPSG:3812 | BD72 to ETRS89 (2) | yes |
+| Netherlands | EPSG:28992 | EPSG:25831 | Amersfoort to ETRS89 (8) | no |
+| Great Britain | EPSG:27700 | EPSG:32630 | OSGB36 to WGS 84 (6) | yes |
+| France | EPSG:27572 | EPSG:25831 | NTF (Paris) to NTF (1) + NTF to ETRS89 (1) | yes |
+| Switzerland | EPSG:21781 | EPSG:25832 | CH1903 to ETRS89 (1) | yes |
+| Spain, UTM zone 30 | EPSG:23030 | EPSG:25830 | ED50 to ETRS89 (7), (8) | no |
+| Austria | EPSG:31287 | EPSG:3416 | MGI to ETRS89 (1), (4) | no |
+| Portugal | EPSG:27493, EPSG:20791 | EPSG:3763 | Datum 73 to ETRS89 (5); Lisbon (Lisbon) to Lisbon (1) + Lisbon to ETRS89 (3) | yes |
+| Germany, Saxony | EPSG:3398, EPSG:3399 | EPSG:25833 | RD/83 to ETRS89 (1) | no |
+| Germany, Baden-Württemberg (block table only, blocks of 0.25 km) | EPSG:31467 | EPSG:25832 | DHDN to ETRS89 (3) | yes |
+| New Zealand | EPSG:27200 | EPSG:2193 | NZGD49 to NZGD2000 (2) | yes |
+| Australia, GDA94 | EPSG:28349 to 28356 | EPSG:7849 to 7856 | GDA94 to GDA2020 (1), against the grid with distortion | no |
+| Australia, AGD66 | EPSG:20249 to 20256 | EPSG:28349 to 28356 | AGD66 to GDA94 (4), (8), (9), (12), (19) | no |
+| Australia, AGD84 | EPSG:20349 to 20356 | EPSG:28349 to 28356 | AGD84 to GDA94 (2) | no |
+| USA, NAD27 conterminous | EPSG:26710 to 26719 | EPSG:32610 to 32619 | NAD27 to WGS 84 (4), (6), (12), (13), (80), (81), (82), (88) | yes |
+| USA, Alaska | EPSG:26701 to 26709, 3370, 3371 | EPSG:32601 to 32609, 32659, 32660 | NAD27 to WGS 84 (7), (13), (14), (21), (22) | yes |
+| Hawaii | ESRI:102114, ESRI:102115 | EPSG:32604, EPSG:32605 | Old Hawaiian to WGS 84 (3), (5), (7) | yes |
+| Puerto Rico | ESRI:103991 | EPSG:32619, EPSG:32620 | Puerto Rico to WGS 84 (3) | yes |
+| Canada, NAD27, national grid | EPSG:26707 to 26722 | EPSG:32607 to 32622 | NAD27 to WGS 84 (4), (6), (7), (10), (12), (13), (14) | no |
+| Canada, Quebec, NAD27 | EPSG:26717 to 26721 | EPSG:32617 to 32621 | NAD27 to WGS 84 (12), (13) | yes |
+| Canada, Saskatchewan, NAD27 and NAD83 | EPSG:26712 to 26714, 26912 to 26914 | EPSG:32612 to 32614 | NAD27 to WGS 84 (6), (13); NAD83 to WGS 84 (1) | no |
+| Canada, Alberta, NAD83 | EPSG:26911, 26912 | EPSG:32611, 32612 | NAD83 to WGS 84 (1) | no |
+
+**Baden-Württemberg ships as block tables only,** one in each direction. [`docs/TABLES.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/TABLES.md#tables-that-are-validated-but-not-shipped-baden-w%C3%BCrttemberg), under "Tables that are validated but not shipped", says why, how much looser they are than the full tables, and how to have those.
+
+**Not in this release, with the reason:**
+
+- **Germany's national grid (BeTA2007).** Its licence does not say whether derived data may be passed on. [`docs/LOCAL-BUILD.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/LOCAL-BUILD.md) shows how to build the table from your own copy of the grid.
+- **Brazil.** The grid's licence is share-alike (CC BY-SA 4.0), and a table would carry the same licence, which nothing in the package has ([`docs/LICENSING.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/LICENSING.md)). The rebuild still builds and validates the tables, and keeps them apart.
+- **Quebec, NAD83.** PROJ and this library's reading of the grid file disagree on which grid applies in one area, by up to 0.8 m; the five regions are left out.
+- **Regions where PROJ lists no operation that uses the grid alone:** two Australian AGD66 zones, eight Brazilian zones.
+- **Grids applied in geocentric coordinates or by a method other than a plain grid shift** (NADCON5, Puerto Rico's HARN), **heights, geodesic distances, other software than PROJ, correcting coordinates,** and the opposite direction for files with several grids.
+- **Any statement of how often a bound holds.** There is the validation, and for some tables the interval check of [`docs/PROOF.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/PROOF.md).
+
+[`docs/OPERATIONS.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/OPERATIONS.md#regions-left-out-by-the-rebuild) lists every region left out.
+
+## Three worked examples
+
+The scripts are in [`examples`](https://github.com/geospatial-machines/gridbound/tree/main/examples), with their expected output; the test suite runs them. Where a line of output is long, it is broken here; the scripts print it on one line.
+
+**1. An area** ([`examples/06_area.py`](https://github.com/geospatial-machines/gridbound/blob/main/examples/06_area.py)). A parcel of one hectare near Bern, surveyed in CH1903 / LV03, was converted to ETRS89 / UTM zone 32N with the 3-parameter operation, not with the grid CHENyx06.
+
+```text
+area in the source system     10,000 m2
+bound on the area difference  0.58 m2  (58 parts per million of the area)
+largest local rate on the way 23.9 ppm
+kind                          interval-checked
+relative to                   ch_swisstopo_CHENyx06_ETRS.tif
+within 1 m2?                  True
+within 0.1 m2?                False   (False: not shown to be within;
+                              it does not say the difference is larger)
+```
+
+**2. A direction and a length** ([`examples/07_direction.py`](https://github.com/geospatial-machines/gridbound/blob/main/examples/07_direction.py)). A boundary line of 250 m in London, in British National Grid, converted to WGS 84 / UTM zone 30N with the 7-parameter operation, not with OSTN15.
+
+```text
+length of the line            250 m
+bound on the direction        5.9 seconds of arc (2.84e-05 rad)
+  that is, across the line    7.1 mm at its far end
+bound on the length           7.1 mm
+kind                          interval-checked
+relative to                   uk_os_OSTN15_NTv2_OSGBtoETRS.tif
+direction within 10 seconds?  True
+length within 5 mm?           False
+```
+
+**3. More than one grid** ([`examples/08_which_grid.py`](https://github.com/geospatial-machines/gridbound/blob/main/examples/08_which_grid.py)). First 200 m near Regina, NAD27 / UTM zone 13N to WGS 84 / UTM zone 13N with NAD27 to WGS 84 (13): the operation has a table against the grid of Saskatchewan and one against the Canadian national grid. Then 200 m south of Tacoma, zone 10N, with NAD27 to WGS 84 (6): the Canadian grid is the default there and its table has no bound, so there is none until the grid of the USA is named.
+
+```text
+Regina. Grids with a table, in PROJ's ranking: ca_nrc_SK27-98.tif,
+    ca_nrc_ntv2_0.tif
+
+grid asked for: (none: the default)
+    bound 5.7 mm on 200 m, relative to ca_nrc_SK27-98.tif
+        (interval-checked)
+    why this grid: the default: the first grid, in PROJ's ranking,
+        among the 2 that have a table and whose area of use holds the
+        point (smallest stated accuracy first, here 1.5 m; of equal
+        ones, the smaller area). PROJ itself may take another
+        operation. Other grid: ca_nrc_ntv2_0.tif (2 m)
+
+grid asked for: ca_nrc_ntv2_0.tif
+    bound 4.5 mm on 200 m, relative to ca_nrc_ntv2_0.tif
+        (interval-checked)
+    why this grid: the grid named in the question
+
+grid asked for: us_noaa_conus.tif
+    no bound: no table for this operation against the grid named
+
+South of Tacoma. Grids with a table, in PROJ's ranking:
+    ca_nrc_ntv2_0.tif, us_noaa_conus.tif
+
+grid asked for: (none: the default)
+    no bound: the default grid here, ca_nrc_ntv2_0.tif, has no bound
+        (a point lies outside the table); us_noaa_conus.tif has one:
+        ask with grid="us_noaa_conus.tif"
+
+grid asked for: us_noaa_conus.tif
+    bound 6.4 mm on 200 m, relative to us_noaa_conus.tif
+        (interval-checked)
+    why this grid: the grid named in the question
+```
+
+Two grids, two bounds: a bound is relative to a grid, and the grids differ from each other.
+
+## Position differences are information, not a verdict
+
+For every operation `available()` also reports the stated accuracy, the largest position difference between the coarse operation and the grid, and the scope EPSG gives for both operations. This is information, not a bound.
+
+A stated accuracy belongs to an operation within its scope. Where the two operations differ by more than that figure, positions *differ from the grid by more than the stated accuracy*. That does not make the stated accuracy wrong.
+
+Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01 m, to "GDA94 coordinates that have been derived through GNSS CORS", and names code 8447, the grid with distortion, for "GDA94 coordinates when localised distortion needs to be taken into account, e.g. if GDA94 coordinates were derived from survey control monuments". The two differ by up to 2.1 m in position. That is the size of the distortion model, a difference between two transformations with different scopes. The Australian tables answer: if code 8048 is applied to coordinates that belong to code 8447, how far can a distance, a direction or an area be off?
+
+## The block table, your own tables, the maps
+
+- **The block table:** `table="block"` uses the largest rate per block of about 10 km (0.25 km for Baden-Württemberg) instead of one rate per grid cell. It is much smaller and looser, and near a cell without a rate it more often has no bound. It was validated on the same pairs as the full table. Where a grid cell is itself about 10 km there is no block table.
+- **Your own tables:** `gridbound.use_tables(folder)`, or the environment variable `GRIDBOUND_TABLES`. [`docs/LOCAL-BUILD.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/LOCAL-BUILD.md) builds a table from a grid you hold.
+- **Maps:** [`docs/maps`](https://github.com/geospatial-machines/gridbound/tree/main/docs/maps) has 50 maps of the local rate, one for each forward operation and grid file (all its zones together), as PNG and as a compact data file a web page can draw.
+
+## The tools of the MCP server
+
+| Tool | What it returns |
+|---|---|
+| `list_operations` | the pairs of systems and the coarse operations that have a table, and the grid each is compared with |
+| `distance_bound` | the bound for the distance between two points, in metres |
+| `direction_bound` | the bound for the direction from the first point to the second, in radians |
+| `area_bound` | the bound for the area of a polygon, in square metres |
+| `grid_order` | the grids an operation has a table against, in PROJ's ranking |
+
+## Install from source, test, rebuild
+
+From a folder that holds the source:
+
+```bash
+# the package, or ".[mcp]" with the MCP server
+pip install .
+
+# what the tests need
+pip install ".[test,mcp]"
+
+# the grids they compare with, into ../data, where they look: 165 MB
+python tools/fetch_grids.py ../data
+
+# without the grids, the tests that compare with PROJ are skipped
+pytest
+
+# rebuilds every table from the grids and reruns the validation
+python -m gridbound.rebuild
+```
+
+**Python 3.10 and 3.11 get PROJ 9.5.1.** pip installs pyproj 3.7 for them, which carries PROJ 9.5.1; Python 3.12 and 3.13 get pyproj 3.8 with PROJ 9.8.1, the version the tables were built with. On PROJ 9.5.1 the tests pass and 199 of the 203 operations answer as on 9.8.1. The four of Puerto Rico give no bound there, because that PROJ does not know the system ESRI:103991; the reason says so.
+
+**The rebuild** starts from an empty folder. It fetches the 27 grids from PROJ's server and two files of shapes from Natural Earth, checks their hashes, builds all 369 tables, validates each one, and compares them with the hashes in the manifest, byte for byte but for the version of gridbound that each header names. (The manifest has the hashes of 339 tables: the 337 that ship and the two full tables of Baden-Württemberg. The 30 of Brazil are not part of the package and have none.) It took about two and a half hours on a laptop with four worker processes, and needs about 4 GB of memory. It stops at once if anything is above a bound.
+
+**A table can differ with another PROJ version, and with another kind of processor;** the rebuild says which, and whether the rates or only the header. The tables were built on Apple silicon. [`docs/TABLES.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/TABLES.md#header), under "The kind of processor", says what differed on Intel code, and why.
