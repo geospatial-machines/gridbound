@@ -4,7 +4,7 @@
 
 A coarse coordinate transformation, such as a 7-parameter Helmert, can be far off in position and still nearly right in the distance between two nearby points. If you transform points with such an operation instead of the national grid, by how much can a distance, a direction or an area between them differ from what the grid gives? `gridbound` answers with an upper bound, offline, from small tables, where the grid is not at hand.
 
-**Is the grid at hand, and is it used?** `check` says which operation pyproj uses between two systems at your points, whether a grid is missing or not used, and [what to do](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check). It reads no table and downloads nothing. It is in the development version, not in 0.2.0.
+**Is the grid at hand, and is it used?** `check` says which operation pyproj uses between two systems at your points, whether a grid is missing or not used, and [what to do](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check). Where PROJ can reach the grid, it also gives [the difference in metres](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#how-many-metres). It reads no table and downloads nothing. It is in the development version, not in 0.2.0.
 
 ```python
 from gridbound import check

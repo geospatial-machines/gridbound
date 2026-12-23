@@ -1,8 +1,10 @@
-"""check: which operation pyproj uses, whether a grid is missing or not used, and what to do.
+"""check: which operation pyproj uses, whether a grid is missing or not used, what to do, and how many metres it makes.
 
 The outcomes for the table ROWS were written down before the code, from a separate look at pyproj; the cases after it
 from the registered operations in PROJ's database, before check was run on them. Where a first expectation did not hold,
 the test says what holds and why. Every test chooses the grid files PROJ can see; most see none and run everywhere."""
+import ast
+import hashlib
 import json
 import math
 import os
@@ -18,11 +20,11 @@ from pathlib import Path
 import numpy as np
 import pyproj
 import pytest
-from pyproj import CRS, Transformer
+from pyproj import CRS, Geod, Transformer
 from pyproj.crs import CoordinateOperation
 from pyproj.transformer import AreaOfInterest, TransformerGroup  # noqa: F401 (AreaOfInterest is in the ways that are run here)
 
-from gridbound import _check, check
+from gridbound import GridRead, RelativeTo, _check, check
 from gridbound.cli import main
 
 from conftest import GRID_DIR, have_grid, proj_path
@@ -35,6 +37,8 @@ BEFORE_9_8 = tuple(int(v) for v in pyproj.proj_version_str.split(".")[:2]) < (9,
 BE, NL, UK = "be_ign_bd72lb72_etrs89lb08.tif", "nl_nsgi_rdtrans2018.tif", "uk_os_OSTN15_NTv2_OSGBtoETRS.tif"
 A66, CONUS, CANADA = "au_icsm_A66_National_13_09_01.tif", "us_noaa_conus.tif", "ca_nrc_ntv2_0.tif"
 BW, GERMANY = "de_lgl_bw_BWTA2017.tif", "de_adv_BETA2007.tif"
+FR, CH, AT, PT = "fr_ign_ntf_r93.tif", "ch_swisstopo_CHENyx06_ETRS.tif", "at_bev_AT_GIS_GRID_2021_09_28.tif", "pt_dgt_D73_ETRS89_geo.tif"
+G2020 = "au_icsm_GDA94_GDA2020_conformal_and_distortion.tif"
 
 # longitude, latitude; the pair; status without a grid file; status with the files named after it
 ROWS = {
@@ -284,7 +288,7 @@ def test_a_better_operation_that_is_installed_is_named_with_a_way(only_grids, mo
     real = Transformer.from_crs
 
     def coarse(a, b, *args, **options):
-        if options == {"always_xy": True} and CRS(b).to_epsg() == 3812:
+        if options == {"always_xy": True} and (CRS(a).to_epsg(), CRS(b).to_epsg()) == (31370, 3812):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 return next(t for t in TransformerGroup(a, b, always_xy=True).transformers if t.accuracy == 0.2)
@@ -295,6 +299,7 @@ def test_a_better_operation_that_is_installed_is_named_with_a_way(only_grids, mo
     assert (g.status, g.advice, g.ballpark) == ("better_installed", "name_the_operation", False)
     assert g.operation.codes == ("EPSG:15928",) and g.alternative.codes == ("EPSG:8369",) == g.way_gives.codes
     assert len(g.way) == 1 and g.way[0] in g.message and f"the grid {BE} is at hand" in g.message
+    assert g.kind == "computed with the grid" and f"The results of the operation in use and of BD72 to ETRS89 (3), with the grid {BE}, lie " in g.message
 
 
 # ------------------------------------------------------------------------------------------------- my own cases
@@ -388,6 +393,18 @@ def test_from_a_projected_system_on_wgs_84(only_grids):
     assert "from WGS 84, on which WGS 84 / UTM zone 31N (EPSG:32631) is based." in g.message
     assert "To use the grid, transform from EPSG:4258, or from a projected system based on it." in g.message
     assert "on which the projected system asked for is based" in one(31370, "+proj=utm +zone=31 +datum=WGS84", 4.4, 50.9).message      # it has no name
+
+
+def test_from_a_projected_system_on_wgs_84_with_the_grid(only_grids):
+    """The operation of the related system starts from longitude and latitude, whatever the points are in: from a UTM zone it was once
+    given the easting and northing, had no value there, and the status was no_grid_known."""
+    only_grids(BE)
+    first = check(4326, 31370, (4.4, 50.9))
+    for source in (32631, 3857, "+proj=utm +zone=31 +datum=WGS84 +units=us-ft"):
+        r = check(source, 31370, Transformer.from_crs(4326, source, always_xy=True).transform(4.4, 50.9))
+        g = r.groups[0]
+        assert (g.status, g.advice) == ("grid_to_related_system", "use_related_system") and g.operation == first.groups[0].operation and g.alternative == first.groups[0].alternative
+        assert r.position_difference_m == pytest.approx(first.position_difference_m, abs=1e-6) and first.position_difference_m[0] == pytest.approx(0.1417, abs=1e-4)
 
 
 def test_no_datum_transformation_between_two_datums(only_grids):
@@ -532,9 +549,9 @@ def test_nothing_is_changed_and_no_table_is_read(only_grids, monkeypatch):
     before = pyproj.network.is_network_enabled(), pyproj.datadir.get_data_dir(), list(warnings.filters)
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always")
-        for k in (1, 3, 16, 17):
+        for k in (1, 3, 16, 17):                               # the last gives metres without a grid
             lon, lat, a, b, *_ = ROWS[k]
-            one(a, b, lon, lat)
+            check(a, b, [at(a, lon, lat)] * 2, tolerance=1.0)
     assert not seen and before == (pyproj.network.is_network_enabled(), pyproj.datadir.get_data_dir(), list(warnings.filters))
 
 
@@ -563,7 +580,7 @@ def elsewhere(tmp_path, endpoint, grids=(), **more):
             "    r = check(a, b, Transformer.from_crs(CRS(a).geodetic_crs, a, always_xy=True).transform(lon, lat))\n"
             "    out[f'{a} {b}'] = r.as_dict()\n"
             "print(json.dumps(out))")
-    pairs = [(31370, 3812, 4.4, 50.9), (31370, 4326, 4.4, 50.9)]
+    pairs = [(31370, 3812, 4.4, 50.9), (31370, 4326, 4.4, 50.9)]             # the second with a number, where the grid can be read
     env = {**os.environ, "PROJ_NETWORK_ENDPOINT": endpoint, "PROJ_USER_WRITABLE_DIRECTORY": str(tmp_path / "user"), "PYTHONPATH": str(ROOT / "src"), **more}
     (tmp_path / "user").mkdir()
     done = subprocess.run([sys.executable, "-c", code, path, json.dumps(pairs)], capture_output=True, text=True, timeout=120, env=env)
@@ -579,6 +596,8 @@ def test_network_on_and_no_answer(tmp_path):
     assert r["network_on"] and r["status"] == "undetermined" and "network is on, and it got no answer" in r["reason"]
     g = out["31370 4326"]["groups"][0]
     assert g["status"] == "grid_to_related_system" and g["alternative"]["grids"][0]["installed"] is False and "pyproj sync" in g["message"]
+    assert out["31370 4326"]["position_difference_m"] == [None] and g["kind"] is None
+    assert out["31370 4326"]["position_reason"] == [f"No number without the grid {BE}: PROJ's network is on, and gave PROJ no values of it here; `pyproj sync --file {BE}` fetches it."]
 
 
 def test_network_on_and_a_server_with_the_grid(tmp_path):
@@ -614,6 +633,10 @@ def test_network_on_and_a_server_with_the_grid(tmp_path):
     assert g["status"] == "grid_used" and g["operation"]["codes"] == ["EPSG:8369"] and g["advice"] == "none"
     assert [(f["name"], f["installed"], f["read_by_proj"]) for f in g["operation"]["grids"]] == [(BE, False, True)]
     assert "PROJ reads the parts of the file it needs by itself" in g["message"]
+    r = out["31370 4326"]                                     # the number is that of the local file; its hash is not known, its address is
+    g = r["groups"][0]
+    assert r["position_difference_m"] == [pytest.approx(METRES[3][0], abs=2e-6)] and g["kind"] == "computed with the grid"
+    assert g["relative_to"] == dict(operation="BD72 to ETRS89 (3)", accuracy_m=0.01, grids=[dict(name=BE, sha256=None, url=f"http://127.0.0.1:{server.server_port}/{BE}")])
 
 
 def test_only_the_best_operation(tmp_path):
@@ -626,14 +649,324 @@ def test_only_the_best_operation(tmp_path):
         assert r["status"] == "undetermined" and "only_best" in r["reason"] and BE in r["reason"]
 
 
+# ------------------------------------------------------------------------------------------------------ the metres
+def geodetic(code):
+    return {27572: CRS(4275)}.get(code) or CRS(code).geodetic_crs
+
+
+def east(code, lon, lat, metres=1000.0):
+    """The place that far to the east, on the datum of a system."""
+    return geodetic(code).get_geod().fwd(lon, lat, 90.0, metres)[:2]
+
+
+def shift(a, b, parameters):
+    return f"+step +proj=push +v_3 +step +proj=cart {a} +step +proj=helmert {parameters} +step +inv +proj=cart {b} +step +proj=pop +v_3 "
+
+
+INTL, BESSEL, NTF, GRS80, WGS84 = "+ellps=intl", "+ellps=bessel", "+a=6378249.2 +b=6356515", "+ellps=GRS80", "+ellps=WGS84"
+FRAME = "+convention=coordinate_frame"
+GDA94_TO_GDA2020 = shift(GRS80, GRS80, f"+x=0.06155 +y=-0.01087 +z=-0.04019 +rx=-0.0394924 +ry=-0.0327221 +rz=-0.0328979 +s=-0.009994 {FRAME}")
+# the row: the position difference at its point, and the difference of the distance to a point 1 km to the east, in metres; then both
+# operations as text, written out from the parameters EPSG registers, and the ellipsoid of the target system
+METRES = {
+    3: (0.142509, -0.015003, shift(INTL, WGS84, f"+x=-106.8686 +y=52.2978 +z=-103.7239 +rx=-0.3366 +ry=0.457 +rz=-1.8422 +s=-1.2747 {FRAME}"), BE, WGS84),
+    6: (0.020465, 0.003887, shift(BESSEL, WGS84, "+x=565.4171 +y=50.3319 +z=465.5524 +rx=0.398957388 +ry=-0.343987817 +rz=1.877401640 +s=4.0725 " + FRAME), NL, WGS84),
+    8: (1.357966, -0.008435, shift(NTF, WGS84, "+x=-168 +y=-60 +z=320"), FR, WGS84),
+    10: (0.054876, -0.000115, shift(BESSEL, WGS84, "+x=674.374 +y=15.056 +z=405.346"), CH, WGS84),
+    11: (0.123935, -0.014684, shift(BESSEL, WGS84, f"+x=601.705 +y=84.263 +z=485.227 +rx=-4.7354 +ry=-1.3145 +rz=-5.393 +s=-2.3887 {FRAME}"), AT, WGS84),
+    12: (0.436941, 0.002674, shift(INTL, WGS84, f"+x=-239.749 +y=88.181 +z=30.488 +rx=-0.263 +ry=-0.082 +rz=-1.211 +s=2.229 {FRAME}"), PT, WGS84),
+    17: (204.379135, -0.010966, "", A66, GRS80),               # a ballpark operation leaves longitude and latitude as they are
+    19: (0.002214, 0.000230, GDA94_TO_GDA2020, G2020, GRS80),
+}
+METRES[4] = METRES[3]                                         # to Web Mercator
+
+
+def by_hand(steps, places):
+    t = Transformer.from_pipeline(f"+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad {steps} +step +proj=unitconvert +xy_in=rad +xy_out=deg")
+    return [t.transform(*p) for p in places]
+
+
+@pytest.mark.parametrize("k", METRES)
+def test_the_metres_of_a_row(k, only_grids):
+    """The operation in use against the one with the grid: as check gives them, and by hand from the text of both operations, without
+    a detour through the target system."""
+    position, distance, coarse, file, ellipsoid = METRES[k]
+    lon, lat, a, b, *_ = ROWS[k]
+    only_grids(file)
+    places = [(lon, lat), east(a, lon, lat)]
+    r = check(a, b, [at(a, *p) for p in places], tolerance=0.01)
+    assert r.position_difference_m[0] == pytest.approx(position, abs=2e-6) and r.distance_difference_m == (pytest.approx(distance, abs=2e-6),)
+    first = by_hand(coarse, places)
+    second = by_hand(f"+step +proj=hgridshift +grids={file} " + (GDA94_TO_GDA2020 if k == 17 else ""), places)
+    geod = Geod(ellipsoid)
+    assert r.position_difference_m == tuple(pytest.approx(geod.inv(*p, *q)[2], abs=2e-6) for p, q in zip(first, second))
+    assert r.distance_difference_m[0] == pytest.approx(geod.inv(*first[0], *first[1])[2] - geod.inv(*second[0], *second[1])[2], abs=2e-6)
+    g = r.groups[0]
+    assert (len(r.groups), g.kind, g.allowance_m, r.position_reason, r.distance_reason) == (1, "computed with the grid", 0.00005, (None, None), (None,))
+    sha = hashlib.sha256((GRID_DIR / file).read_bytes()).hexdigest()
+    assert g.relative_to.grids == (GridRead(file, sha),) and g.relative_to.operation in {o.name for o in (g.alternative, g.way_gives) if o}
+
+
+@pytest.mark.parametrize("target", ["OGC:CRS84", 3857, 32631, 32632, "+proj=utm +zone=31 +datum=WGS84 +units=us-ft", "+proj=utm +zone=31 +datum=WGS84 +units=km", "ESRI:54034"])
+def test_the_metres_do_not_depend_on_the_units_of_the_target(target, only_grids):
+    """One metre is 1.58 units of Web Mercator in Belgium, and 3.28 of a system in feet. The difference is the same in all of them."""
+    only_grids(BE)
+    r = check(31370, target, [at(31370, 4.4, 50.9), at(31370, *east(31370, 4.4, 50.9))])
+    assert (r.position_difference_m[0], *r.distance_difference_m) == pytest.approx(METRES[3][:2], abs=2e-6)
+
+
+def test_a_target_in_grads_from_paris(only_grids):
+    only_grids(FR)
+    r, s = (check(4326, target, [(2.3, 48.8), east(4326, 2.3, 48.8)]) for target in (4807, 27572))
+    assert r.status == s.status == "grid_to_related_system" and 1.3 < r.position_difference_m[0] < 1.4
+    assert (*r.position_difference_m, *r.distance_difference_m) == pytest.approx((*s.position_difference_m, *s.distance_difference_m), abs=2e-6)
+
+
+def test_across_the_180th_meridian(only_grids, monkeypatch):
+    """The Aleutians. The default is made a coarse operation here, so that there is something to compare; the two results lie on
+    different sides of the meridian for some of the points, and metres apart all the same."""
+    only_grids("us_noaa_alaska.tif")
+    real = Transformer.from_crs
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        coarse = [t for t in TransformerGroup(4267, 4326, always_xy=True, area_of_interest=AreaOfInterest(178.0, 51.0, 179.0, 52.0)).transformers
+                  if not any(s.grids for s in t.operations or ()) and not any(s.has_ballpark_transformation for s in t.operations or ())][0]
+    monkeypatch.setattr(pyproj.Transformer, "from_crs", staticmethod(lambda a, b, *args, **options: coarse if options == {"always_xy": True} and CRS(b).to_epsg() == 4326
+                                                                     and CRS(a).to_epsg() == 4267 else real(a, b, *args, **options)))
+    lon = np.linspace(179.995, 180.005, 41)
+    points = np.column_stack([(lon + 180) % 360 - 180, np.full(41, 51.9)])
+    r = check(4267, 4326, points)
+    x = np.array([coarse.transform(*p)[0] for p in points])
+    assert r.status == "better_installed" and (x > 0).any() and (x < 0).any()
+    assert all(1.0 < v < 60.0 for v in r.position_difference_m) and np.ptp(r.position_difference_m) < 0.1 and all(abs(v) < 0.1 for v in r.distance_difference_m)
+
+
+def test_a_ballpark_operation_against_a_way_without_a_grid(only_grids):
+    """The only number without a grid file. At Melbourne it is 204.86 m."""
+    only_grids()
+    x, y = at(20255, 144.96, -37.81)
+    r = check(20255, 7855, (x, y), tolerance=5)
+    g = r.groups[0]
+    assert g.ballpark and g.kind == "computed without a grid" and g.relative_to == RelativeTo("AGD66 to GDA94 (4) + GDA94 to GDA2020 (1)", 1.01, ())
+    via = Transformer.from_crs(4283, 7855, always_xy=True).transform(*Transformer.from_crs(20255, 4283, always_xy=True).transform(x, y))
+    back = Transformer.from_crs(7855, 7844, always_xy=True)
+    apart = Geod(GRS80).inv(*back.transform(*Transformer.from_crs(20255, 7855, always_xy=True).transform(x, y)), *back.transform(*via))[2]
+    assert r.position_difference_m == (pytest.approx(apart, abs=2e-6),) == (pytest.approx(204.859, abs=1e-3),)
+    assert (r.position_verdict, r.distance_verdict, r.distance_difference_m) == ("beyond", "not shown", ())
+    assert "The results of the operation in use and of the way above lie 204.859 m apart at this point. For the tolerance of 5 m: position beyond; distance not shown, because it takes two neighbouring points of one group." in g.message
+
+
+def test_a_ballpark_operation_against_a_way_with_a_grid_that_is_here(only_grids):
+    """NAD83(CSRS)v4 to NAD27 in British Columbia. The grid for the pair is missing; the way goes through another one, which is here."""
+    only_grids(CANADA)
+    r = check(8246, 4267, [(-122.0, 54.0), (-122.0, 54.01)])
+    g = r.groups[0]
+    assert g.ballpark and len(g.way) == 2 and g.kind == "computed with the grid" and [f.name for f in g.relative_to.grids] == [CANADA] == [f.name for f in g.way_gives.grids]
+    (a, b), out = [(-122.0, 54.0), (-122.0, 54.01)], []
+    for p in (a, b):
+        q = run_way(g, *p)[0]
+        out.append(Geod("+ellps=clrk66").inv(*p, *q)[2])         # ballpark: longitude and latitude stay as they are
+    assert r.position_difference_m == tuple(pytest.approx(v, abs=2e-6) for v in out) and 50 < out[0] < 150
+
+
+def test_where_there_is_no_number_there_is_a_reason(only_grids):
+    only_grids()
+    fetch = lambda name: f"No number without the grid {name}: fetch it with `pyproj sync --file {name}`, or switch on PROJ's network (PROJ_NETWORK=ON)."
+    nothing = "For this place PROJ lists no operation with a grid to compare with."
+    want = {1: fetch(BE), 3: fetch(BE), 10: fetch(CH), 19: fetch(G2020), 21: nothing, 22: nothing,
+            20: "PROJ applies no datum transformation between these two systems, so there is no other route to compare with."}
+    for k, why in want.items():
+        lon, lat, a, b, *_ = ROWS[k]
+        r = check(a, b, [at(a, lon, lat)] * 2, tolerance=0.05)
+        g = r.groups[0]
+        assert (r.position_difference_m, r.distance_difference_m, r.position_reason, r.distance_reason) == ((None, None), (None,), (why, why), (why,)), k
+        assert (g.kind, g.relative_to, g.allowance_m) == (None, None, None), k
+        assert {r.position_verdict, r.distance_verdict, g.position_verdict, g.distance_verdict} == {"not shown"}, k
+        assert g.message.endswith("For the tolerance of 0.05 m: position and distance not shown, because there is no number in metres here."), k
+    r = check(3004, 7792, at(3004, 12.5, 41.9))                  # a file without an address: the network is no second way to it
+    assert r.position_reason[0].startswith("No number without the grid ") and r.position_reason[0].endswith(": PROJ gives no address for it.")
+
+
+def test_a_grid_in_use_is_not_a_difference_of_zero(only_grids):
+    only_grids(BE)
+    r = check(31370, 3812, [at(31370, 4.4, 50.9)] * 2, tolerance=0.05)
+    assert r.status == "grid_used" and r.position_difference_m == (None, None) and r.distance_difference_m == (None,) and r.groups[0].kind is None
+    assert set(r.position_reason + r.distance_reason) == {"The operation in use already uses the grid, so there is nothing to compare it with."}
+    assert (r.position_verdict, r.distance_verdict) == ("not shown", "not shown")
+
+
+def test_where_the_file_has_no_value_that_is_the_reason(only_grids):
+    """NAD27 to NAD83 in Montana: the box of the Canadian operation reaches south to 40 N, its file does not."""
+    only_grids(CANADA)
+    asker = _check._Asker(CRS(4267), CRS(4269), np.array([[-111.5, 45.26]]))
+    gap = next(c for c in asker.listed((-111.501, 45.259, -111.499, 45.261)) if [f.name for f in c.op.grids] == [CANADA] and c.op.usable)
+    route = _check._route(asker, gap.op, _check._Verdict("no_grid_known", gap=gap), None, False)
+    assert route.none == f"The grid {CANADA} gives no value here."
+
+
+def test_neighbours_in_different_groups_have_no_distance(only_grids):
+    only_grids(BE)
+    points = [at(31370, 4.4, 50.9), at(31370, 5.0, 50.5), at(31370, 12.0, 42.0), at(31370, 3.2, 51.1), at(31370, 3.3, 51.1), (float("nan"), 1.0)]
+    r = check(31370, 4326, points, tolerance=0.2)
+    assert [g.points for g in r.groups] == [(0, 1, 3, 4), (2,), (5,)] and r.groups[0].kind and not r.groups[1].kind and not r.groups[2].kind
+    assert [v is not None for v in r.position_difference_m] == [True, True, False, True, True, False] == [why is None for why in r.position_reason]
+    assert [v is not None for v in r.distance_difference_m] == [True, False, False, True, False] == [why is None for why in r.distance_reason]
+    assert set(r.distance_reason[1:3] + r.distance_reason[4:]) == {"The two points are in different groups: the operations compared are not the same at both."}
+    assert r.position_reason[5] == "A coordinate is not finite."
+    assert (r.position_verdict, r.distance_verdict, r.groups[0].distance_verdict) == ("not shown", "not shown", "within")      # a number is missing among those asked
+    assert "4 points" not in str(r) and "point 1 to 2: none. The two points are in different groups" in str(r)
+
+
+def test_where_projs_inverse_does_not_hold_there_is_no_number(only_grids, monkeypatch):
+    """A map projection made for Costa Rica, asked for a place off Angola: there its inverse breaks down. Then the two signs, tried with
+    a way back that is spoilt at one of three points: by 0.03 mm for one of the two results, and by 20 km for both. And a projection
+    for which PROJ has no way back at all."""
+    only_grids()
+    r = check(4220, "ESRI:102223", (11.93, -9.4))
+    assert r.groups[0].way and r.position_difference_m == (None,) and "does not keep to 0.05 mm here" in r.position_reason[0]
+    assert check(4220, 3857, (11.93, -9.4)).position_difference_m == (pytest.approx(354.3164, abs=1e-4),)
+    only_grids(BE)
+    points = [at(31370, 4.4 + i / 100, 50.9) for i in range(3)]
+    good, real = check(31370, 3857, points), _check._Ruler.run
+    for spoil in ((3e-5 / 111320, 0.0), (0.18, 0.18)):
+        calls = []
+
+        def run(transformer, xy):
+            out = real(transformer, xy)
+            if "Inverse of Popular Visualisation" in transformer.description:
+                out[1, 1] += spoil[len(calls)]
+                calls.append(1)
+            return out
+
+        monkeypatch.setattr(_check._Ruler, "run", staticmethod(run))
+        r = check(31370, 3857, points, tolerance=2.0)
+        monkeypatch.undo()
+        only_grids(BE)
+        assert len(calls) == 2 and r.position_difference_m == (good.position_difference_m[0], None, good.position_difference_m[2]) and r.distance_difference_m == (None, None)
+        assert r.position_reason[1] == "PROJ's way from the coordinates of the target system to longitude and latitude and back does not keep to 0.05 mm here."
+        assert set(r.distance_reason) == {"There is no number at one of the two points, or at both."}
+        assert r.position_verdict == "not shown" and "2 of these 3 points" in r.groups[0].message and "position not shown, because a number is missing" in r.groups[0].message
+    r = check(31370, "ESRI:54076", points)
+    assert r.status == "grid_to_related_system" and r.position_difference_m == (None,) * 3 and r.groups[0].kind is None
+    assert set(r.position_reason) == {"PROJ has no way back from the coordinates of the target system to longitude and latitude."}
+
+
+def test_above_a_thousand_points(only_grids):
+    only_grids(BE)
+    rng = np.random.default_rng(4)
+    p = np.column_stack(at(31370, rng.uniform(3.4, 5.6, 1200), rng.uniform(50.5, 51.0, 1200)))
+    r = check(31370, 4326, p, tolerance=2.0)
+    asked = {i for g in r.groups for i in g.points}
+    assert len(asked) == 1000 and [v is not None for v in r.position_difference_m] == [i in asked for i in range(1200)]
+    assert {r.position_reason[i] for i in set(range(1200)) - asked} == {"This point was not asked: check asks at most 1,000 points."}
+    assert r.distance_difference_m == (None,) * 1199 and set(r.distance_reason) == {"No distances for more than 1,000 points: the points asked are then not neighbours. Ask at most 1,000."}
+    assert (r.position_verdict, r.distance_verdict) == ("within", "not shown") and r.note.endswith("the result says nothing about the others, and has no number for them.")
+    assert "For the tolerance of 2 m: position within, at every point asked; distance not shown, because there are no distances for more than 1,000 points." in r.groups[0].message
+    assert "for the 1,000 points asked: position within, distance not shown" in str(r)
+    few = sorted(asked)[:5]
+    assert check(31370, 4326, p[few]).position_difference_m == tuple(r.position_difference_m[i] for i in few)
+    whole = check(31370, 4326, p[:1000])
+    assert None not in whole.position_difference_m and None not in whole.distance_difference_m and len(whole.distance_difference_m) == 999
+
+
+# ------------------------------------------------------------------------------------------------------ the verdicts
+def test_the_edges_of_the_verdicts(only_grids):
+    """The allowance is added for "within" and taken off for "beyond"; between the two nothing is shown."""
+    only_grids(G2020)
+    points = [at(28355, 144.96, -37.81), at(28355, *east(28355, 144.96, -37.81))]
+    r = check(28355, 7855, points)
+    assert (r.tolerance_m, r.position_verdict, r.distance_verdict, r.groups[0].position_verdict) == (None, None, None, None)
+    a, tiny = 0.00005, 1e-7
+    d, e = r.position_difference_m[0], abs(r.distance_difference_m[0])
+    for value, ask in ((d, lambda t: check(28355, 7855, points[0], tolerance=t).position_verdict), (e, lambda t: check(28355, 7855, points, tolerance=t).distance_verdict)):
+        assert [ask(t) for t in (value + a + tiny, value + a - tiny, value - a + tiny, value - a - tiny)] == ["within", "not shown", "not shown", "beyond"]
+    assert "position not shown, because a difference is closer to it than the allowance" in check(28355, 7855, points[0], tolerance=d).groups[0].message
+
+
+def test_one_verdict_for_several_points(only_grids):
+    """"beyond" as soon as it holds for one of them, "within" only if it holds for all."""
+    only_grids(BE)
+    points = [at(31370, 4.4, 50.9), at(31370, 5.0, 50.5), at(31370, 3.2, 51.1)]
+    size = np.abs(check(31370, 4326, points).distance_difference_m)
+    r = check(31370, 4326, points, tolerance=float(size.mean()))
+    assert r.distance_verdict == "beyond" == r.groups[0].distance_verdict and "distance beyond, for 1 of the 2 pairs of neighbours" in r.groups[0].message
+    r = check(31370, 4326, points, tolerance=float(size.max()) + 0.05)
+    assert r.distance_verdict == "within" and "distance within, for every pair of neighbours" in r.groups[0].message
+    judge = _check._judge
+    nan, none = float("nan"), np.zeros(3)
+    assert judge(np.array([0.1, nan, 0.3]), none, 0.2) == "beyond" and judge(np.array([0.1, nan, 0.1]), none, 0.2) == "not shown" and judge(np.array([0.1, 0.0, -0.1]), none, 0.2) == "within"
+    assert judge(np.array([]), np.array([]), 0.2) == "not shown" and judge(np.array([nan]), np.zeros(1), 0.2) == "not shown" and judge(np.array([0.1]), np.zeros(1), None) is None
+
+
+def test_the_verdicts_between_wgs_84_and_etrs89(only_grids):
+    """On a position none below 1 m, the figure of EPSG:1149; on a distance with 0.1 mm per km added to the allowance."""
+    only_grids(FR)
+    paris = at(27572, 2.3, 48.8)                                # 1.358 m
+    assert [check(27572, 4326, paris, tolerance=t).position_verdict for t in (0.001, 0.999, 1.0, 1.3, 1.4)] == ["not shown", "not shown", "beyond", "beyond", "within"]
+    assert "position not shown, because the two systems are only stated to coincide to within 1 m;" in check(27572, 4326, paris, tolerance=0.999).groups[0].message
+    far = [at(27572, 0.0, 47.0), at(27572, 5.0, 47.0)]
+    d = abs(check(27572, 4326, far).distance_difference_m[0])
+    length = Geod(NTF).inv(0.0, 47.0, 5.0, 47.0)[2]
+    more = 0.00005 + 1e-7 * length
+    assert 370_000 < length < 390_000 and d > 1.5 * more
+    verdict = lambda t: check(27572, 4326, far, tolerance=t).distance_verdict
+    assert [verdict(t) for t in (d + 1.01 * more, d + 0.99 * more, d - 0.99 * more, d - 1.01 * more)] == ["within", "not shown", "not shown", "beyond"]
+
+
+@pytest.mark.parametrize("tolerance", [0, -0.1, float("nan"), float("inf")])
+def test_a_tolerance_that_is_none(tolerance):
+    with pytest.raises(ValueError, match="tolerance must be a positive number of metres"):
+        check(31370, 4326, (152287, 176569), tolerance=tolerance)
+
+
+def test_the_result_as_data(only_grids):
+    only_grids(BE)
+    r = check(31370, 4326, [at(31370, 4.4 + i / 100, 50.9) for i in range(8)], tolerance=0.02)
+    d = json.loads(json.dumps(r.as_dict()))
+    assert tuple(d["position_difference_m"]) == r.position_difference_m and tuple(d["distance_difference_m"]) == r.distance_difference_m
+    assert len(d["position_reason"]) == 8 and len(d["distance_reason"]) == 7 and d["tolerance_m"] == 0.02
+    assert d["groups"][0]["relative_to"]["grids"][0]["sha256"] == r.groups[0].relative_to.grids[0].sha256
+    d = r.as_dict(most_points=3)
+    assert [len(d[k]) for k in ("position_difference_m", "position_reason", "distance_difference_m", "distance_reason")] == [3] * 4 and d["points_given"] == 8
+    text = str(r)
+    assert "  difference   " in text and "computed with the grid; allowance 0.05 mm" in text and "SHA-256 " + r.groups[0].relative_to.grids[0].sha256 in text
+    assert "distances, the operation in use minus the other route, from each point to the next:" in text
+    assert "tolerance 0.02 m, for the 8 points asked: position not shown, distance " + r.distance_verdict in text
+
+
+def test_the_example_in_the_document(only_grids):
+    """The Python under "How many metres" in docs/USE.md is run, and the figures in its comments are compared."""
+    only_grids(BE)
+    text = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
+    code = text[text.index("### How many metres"):].split("```python\n")[1].split("```")[0]
+    names = {"check": check}
+    exec(code, names)
+    said = {line.split("#")[0].strip(): line.split("#", 1)[1].strip() for line in code.splitlines() if line.startswith("r.")}
+    assert ast.literal_eval(said["r.position_difference_m"].split(":")[0]) == pytest.approx(names["r"].position_difference_m, abs=2e-6)
+    assert ast.literal_eval(said["r.distance_difference_m"].split(":")[0]) == pytest.approx(names["r"].distance_difference_m, abs=2e-6)
+    assert [ast.literal_eval(said[f"r.{k}_verdict"]) for k in ("position", "distance")] == [names["r"].position_verdict, names["r"].distance_verdict] == ["not shown", "within"]
+
+
 # ------------------------------------------------------------------------------------------------------- in words
 def test_the_message_for_belgium_to_wgs_84(only_grids):
-    """Word for word. It names the grid operation and does not call the grid national: check cannot know whether one is."""
+    """Word for word. It names the grid operation and does not call the grid national: check cannot know whether one is. The metres
+    compare two routes, and the message says which two, on what ground, and what the number is not."""
+    diagnosis = ("PROJ uses BD72 to WGS 84 (3), an operation EPSG registers from BD72 to WGS 84, stated at 1 m. For this place EPSG registers no operation with "
+                 "a grid to WGS 84. A grid operation, BD72 to ETRS89 (3), leads to ETRS89 (EPSG:4258), stated at 0.01 m. WGS 84 and ETRS89 are two systems; EPSG "
+                 "states that they coincide to within 1 m. To use the grid, transform to EPSG:4258.")
+    metres = (" Two routes are compared, with the two systems taken as equal, as EPSG:1149 does at a stated accuracy of 1 m: to WGS 84 with BD72 to WGS 84 (3), "
+              "and to ETRS89 with BD72 to ETRS89 (3) and the grid be_ign_bd72lb72_etrs89lb08.tif. Their results lie 0.143 m apart at this point. That is not the "
+              "distance to a true WGS 84 position.")
+    only_grids()
+    assert one(31370, 4326, 4.4, 50.9).message == (diagnosis + " The file of BD72 to ETRS89 (3), be_ign_bd72lb72_etrs89lb08.tif, is not installed here; "
+                                                   "`pyproj sync --file be_ign_bd72lb72_etrs89lb08.tif` fetches it (start Python again after that).")
     only_grids(BE)
-    assert one(31370, 4326, 4.4, 50.9).message == (
-        "PROJ uses BD72 to WGS 84 (3), an operation EPSG registers from BD72 to WGS 84, stated at 1 m. For this place EPSG registers no operation with "
-        "a grid to WGS 84. A grid operation, BD72 to ETRS89 (3), leads to ETRS89 (EPSG:4258), stated at 0.01 m. WGS 84 and ETRS89 are two systems; EPSG "
-        "states that they coincide to within 1 m. To use the grid, transform to EPSG:4258.")
+    assert one(31370, 4326, 4.4, 50.9).message == diagnosis + metres
+    points = [at(31370, 4.4, 50.9), at(31370, *east(4313, 4.4, 50.9))]
+    assert check(31370, 4326, points, tolerance=0.05).groups[0].message == diagnosis + metres.replace("0.143 m apart at this point", "0.143 m apart at the first point and 0.155 m at the second") + (
+        " The distance between the two points is 15.0 mm shorter by the operation in use. For the tolerance of 0.05 m: position not shown, because the two systems are only "
+        "stated to coincide to within 1 m; distance within. The verdict on the distance allows up to 0.1 mm per km for the difference between the two systems. This says how "
+        "far two routes lie apart, and not whether coordinates are right on the ground.")
 
 
 def test_scopes_are_given_and_nothing_is_recommended(only_grids):
@@ -644,6 +977,15 @@ def test_scopes_are_given_and_nothing_is_recommended(only_grids):
     assert "depends on where the coordinates come from" in g.message
     g = one(21781, 4326, 7.4, 46.9)                            # one scope for both: it does not tell them apart, and the message says so
     assert g.operation.scope == g.alternative.scope and g.message.count(g.operation.scope) == 1 and "Neither the scope nor the stated accuracy" in g.message
+
+
+def test_the_area_of_use_is_said_to_be_whose_it_is(only_grids):
+    """Just west of the box around the Capital Territory PROJ still takes the operation made for it. Two operations are named before."""
+    only_grids(A66)
+    g = check(20255, 7855, at(20255, 148.7482, -35.3455)).groups[0]
+    if not BEFORE_9_8:                                         # PROJ 9.5.1 lists no other operation here
+        assert (g.status, g.outside_area, g.operation.codes) == ("grid_alternative", True, ("EPSG:9185",)) and g.kind == "computed with the grid"
+        assert "The area of use of AGD66 to GDA2020 (1) (Australia - Australian Capital Territory) does not hold this point." in g.message and " Its area" not in g.message
 
 
 FORBIDDEN = re.compile(r"\b(error|errors|wrong|wrongly|bug|bugs|fault|faults|faulty|fails|failed|failure|ignores|ignored|overlooks|overlooked|skips|skipped|"
@@ -664,18 +1006,21 @@ def test_the_words_about_proj_pyproj_and_epsg(only_grids):
     from gridbound import mcp_server
     read = dict(_check.TEXTS)
     read.update({"check": check.__doc__, "module": _check.__doc__, "mcp": mcp_server.check_transformation.__doc__, "instructions": mcp_server.INSTRUCTIONS})
-    read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile)})
+    read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile, _check.GridRead, _check.RelativeTo)})
     read["USE.md"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
     read["CHANGELOG.md"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), "## 0.3.0")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     read["README.md"] = readme[:readme.index("distance_bound")]
     only_grids()
     for k, (lon, lat, a, b, *_) in ROWS.items():               # and as they come out, with the names EPSG gives
-        read[f"row {k}"] = one(a, b, lon, lat).message
-    assert len(read) > 80
+        read[f"row {k}"] = str(check(a, b, [at(a, lon, lat)] * 2, tolerance=0.01))
+    if have_grid(BE):
+        only_grids(BE)
+        read["Belgium with its grid"] = str(check(31370, 4326, [at(31370, 4.4, 50.9), at(31370, 4.5, 50.9)], tolerance=0.01))
+    assert len(read) > 120
     for name, text in read.items():
         assert not FORBIDDEN.search(text), (name, FORBIDDEN.search(text)[0], text[:200])
-    assert "check(" in read["README.md"] and "to_crs" in read["USE.md"]
+    assert "check(" in read["README.md"] and "to_crs" in read["USE.md"] and "### How many metres" in read["USE.md"]
 
 
 # --------------------------------------------------------------------------------------------- the command line
@@ -694,6 +1039,14 @@ def test_the_command_line(only_grids, capsys):
     d = json.loads(out)
     assert code == 0 and d["status"] == "mixed" and d == json.loads(json.dumps(check(31370, 3812, [(x, y), at(31370, 12.0, 42.0)]).as_dict()))
     assert [g["points_in_group"] for g in d["groups"]] == [1, 1]
+    code, out = run(capsys, 20255, 7855, 320422, 5813290, 321422, 5813290, "--tolerance", 5)
+    assert code == 0 and "computed without a grid" in out and "tolerance 5 m, for the 2 points asked: position beyond, distance within" in out
+    code, out = run(capsys, 20255, 7855, 320422, 5813290, "--tolerance", "0.5", "--json")
+    d = json.loads(out)
+    assert code == 0 and d["tolerance_m"] == 0.5 and d["position_verdict"] == "beyond" and d == json.loads(json.dumps(check(20255, 7855, (320422, 5813290), tolerance=0.5).as_dict()))
+    with pytest.raises(SystemExit) as e:
+        main(["check", "31370", "3812", "1", "2", "--tolerance", "0"])
+    assert e.value.code == 2 and "tolerance must be a positive number of metres" in capsys.readouterr().err
     code, out = run(capsys, 4267, 4269, -100, 40)               # a negative coordinate is not an option
     assert code == 0 and "NAD27 to NAD83" in out
     code, out = run(capsys, 31370, 99999, 1, 2)

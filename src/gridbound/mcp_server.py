@@ -21,7 +21,9 @@ INSTRUCTIONS = (
     "Where the grid is at hand, use the grid: it gives the exact answer. A result with bound null has a reason and must not be "
     "replaced by a guess. Coordinates are in the source projected system, easting first. Call list_operations first to see which "
     "pairs of systems and which operations have a table. For any two systems, check_transformation says which operation pyproj uses "
-    "at given points, whether a grid is missing or not used, and what to do; it describes a choice and gives no metres."
+    "at given points, whether a grid is missing or not used, and what to do. Where PROJ can reach the grid it also gives, in metres, how "
+    "far the operation in use and the one with the grid lie apart. That compares two routes; it is not an accuracy on the ground. A number "
+    "that is null has a reason and must not be replaced by a guess either."
 )
 
 
@@ -80,25 +82,55 @@ def grid_order(source_crs: str, target_crs: str, operation: str, table: str = "f
     return [dict(grid=g.name, grid_sha256=g.sha256) for g in gb.grid_order(_crs(source_crs), _crs(target_crs), _crs(operation), table=table)]
 
 
-def check_transformation(source_crs: str | int, target_crs: str | int, points: list[list[float]]) -> dict:
+def check_transformation(source_crs: str | int, target_crs: str | int, points: list[list[float]], tolerance: float | None = None) -> dict:
     """Which operation pyproj uses from one system to the other at these points, whether a grid is missing or not
-    used, and what to do about it. It describes what `pyproj.Transformer.from_crs(source, target, always_xy=True)`
-    does with its default settings, in the environment of this server; QGIS, GDAL, or other options may choose
-    otherwise. It works for any two horizontal systems and reads no table.
+    used, what to do about it, and how many metres lie between that operation and the one with the grid. It
+    describes what `pyproj.Transformer.from_crs(source, target, always_xy=True)` does with its default settings, in
+    the environment of this server; QGIS, GDAL, or other options may choose otherwise. It works for any two
+    horizontal systems and reads no table.
 
     A system is given as text or as a number: "EPSG:31370", "31370" or 31370. `points` are [x, y] in the source
     system, easting or longitude first. The points of a group have the same operation and the same diagnosis:
     `status`, the flags `ballpark` and `outside_area`, the `operation` in use, the `alternative` the status points
     at with its grid files, an `advice` code, and a `message` that says it in words. `way` is Python that gives
     another operation; it was run at these points. A stated accuracy is EPSG's figure for an operation, not something
-    measured at the points."""
+    measured at the points.
+
+    In metres, one entry per point: `position_difference_m`, how far apart the two routes put it. One entry less:
+    `distance_difference_m`, the distance from a point to the next by the operation in use, minus the same by the
+    other route. What a number is relative to stands on its group. null means no number, and `position_reason` or
+    `distance_reason` says why, at the same place in the list. With a `tolerance` in metres each gets a verdict:
+    "within", "beyond" or "not shown". They compare two routes, and say nothing about the ground.
+
+    A long answer is shortened: scopes and names of areas are cut; "as alternative" or "as at 0" refers to what
+    stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; and lists are
+    cut to their first entries, while `points_given` and `points_in_group` say how many there are."""
     from ._check import check
-    r = check(_crs(source_crs), _crs(target_crs), points)
-    for longest in (300, 150, 75, 40):                      # the longest texts give way first
-        d = r.as_dict(most_points=50, longest=longest)
+    r = check(_crs(source_crs), _crs(target_crs), points, tolerance)
+    for most, longest in ((m, n) for m in (50, 20, 10, 5, 2, 1, 0) for n in (300, 150, 75, 40, 25)):      # the texts give way first, then the lists
+        d = r.as_dict(most_points=most, longest=longest)
+        if longest == 25:
+            _said_once(d)
         if len(json.dumps(d, indent=2)) < LONGEST_ANSWER * max(len(r.groups), 1):
             break
     return d
+
+
+def _said_once(d: dict) -> None:
+    """Takes out of an answer of check what stands in it elsewhere, and what is null in an operation."""
+    for k in ("position_reason", "distance_reason"):
+        first = {}
+        d[k] = [why if why is None or first.setdefault(why, i) == i else f"as at {first[why]}" for i, why in enumerate(d[k])] if any(d[k]) else []
+    for g in d["groups"]:
+        alt, gives, other = g["alternative"], g["way_gives"], g["relative_to"]
+        if other:
+            other["operation"] = next((f"as {name}" for name, op in (("alternative", alt), ("way_gives", gives)) if op and op["name"] == other["operation"]), other["operation"])
+        if gives and gives == alt:
+            g["way_gives"] = "as alternative"
+        for op in (g["operation"], alt, gives):
+            for side in ("source_crs", "target_crs"):
+                if op and op[side] is None:
+                    del op[side]
 
 
 def _crs(s):

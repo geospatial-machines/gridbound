@@ -37,27 +37,56 @@ def test_no_bound_is_null_with_a_reason():
     assert d["bound"] is None and "no table for this pair of systems" in d["reason"]
 
 
-def test_check_transformation_gives_the_same_fields_and_stays_short(only_grids):
-    """The fields are those of the Python result. For one group the answer stays under 4,000 characters, whatever the
-    operations are called and however many points there are: scopes and names of areas are cut first."""
-    import numpy as np
-    from test_check import ROWS, at
+def test_check_transformation_gives_the_same_fields(only_grids):
+    """The fields are those of the Python result, with a tolerance and without; a short answer is that result."""
+    from test_check import at
     only_grids()
-    p = list(at(31370, 4.4, 50.9))
+    p, q = list(at(31370, 4.4, 50.9)), [320422.0, 5813290.0]
     d = ms.check_transformation(31370, "EPSG:3812", [p])
     r = gb.check(31370, 3812, p)
     assert d == r.as_dict(most_points=50, longest=300) and d == ms.check_transformation("31370", 3812, [p])
     assert set(d) == {f for f in r.__dataclass_fields__} and set(d["groups"][0]) == set(r.groups[0].__dataclass_fields__) | {"points_in_group"}
-    asked = {f"row {k}": (a, b, [at(a, lon, lat)]) for k, (lon, lat, a, b, *_) in ROWS.items()}
-    asked["4 steps, the scopes of each"] = (6322, 4152, [(-158.34, 21.14)])
-    asked["every state of the USA by name"] = (4267, 4269, [(-100.0, 40.0)])
-    asked["1,200 points"] = (31370, 3812, np.column_stack([np.linspace(100000, 200000, 1200), np.full(1200, 170000.0)]).tolist())
-    for name, question in asked.items():
-        d = ms.check_transformation(*question)
-        assert len(d["groups"]) == 1 and d["groups"][0]["message"], name
-        assert len(json.dumps(d, indent=2)) < 4000, name
-    assert d["groups"][0]["points_in_group"] == 1000 and len(d["groups"][0]["points"]) == 50 and "1,000 of the 1,200" in d["note"]
+    d, r = ms.check_transformation(20255, 7855, [q], tolerance=5), gb.check(20255, 7855, q, tolerance=5)
+    assert (d["position_verdict"], d["distance_verdict"], d["tolerance_m"]) == ("beyond", "not shown", 5.0)
+    assert d["position_difference_m"] == list(r.position_difference_m) and d["groups"][0]["kind"] == "computed without a grid" and d["groups"][0]["message"] == r.groups[0].message
     assert ms.check_transformation(31370, 99999, [p])["status"] == "undetermined"
+
+
+def test_an_answer_stays_short(only_grids):
+    """Under 4,000 characters for one group, whatever the operations are called and however many points there are. The last four are among
+    the longest of a search through every grid operation in PROJ's database."""
+    import numpy as np
+    from test_check import ROWS, at, have_grid
+    asked = [(f"row {k}", files, a, b, at(a, lon, lat), (1, 10, 1200)) for k, (lon, lat, a, b, _, _, more) in ROWS.items() if k in (3, 4, 8, 10, 17, 19, 20) for files in ([], more)]
+    asked += [("4 steps, the scopes of each", [], 6322, 4152, (-158.34, 21.14), (10, 1200)), ("every state of the USA by name", [], 4267, 4269, (-100.0, 40.0), (10, 1200)),
+              ("British Columbia", ["ca_nrc_ntv2_0.tif"], 8246, 4267, (-127.7137, 52.414), (10, 1200)), ("Newfoundland", ["ca_nrc_ntv2_0.tif"], 8252, 4269, (-57.2998, 49.0819), (10,))]
+    for name, files, a, b, (x, y), numbers in asked:
+        if not all(map(have_grid, files)):
+            continue
+        only_grids(*files)
+        step = 1e-7 if abs(x) <= 180 else 0.01
+        for n in numbers:
+            d = ms.check_transformation(a, b, np.column_stack([x + step * np.arange(n), np.full(n, y)]).tolist(), tolerance=0.05)
+            assert len(d["groups"]) == 1 and len(json.dumps(d, indent=2)) < 4000, (name, n)
+            assert d["groups"][0]["message"] and d["groups"][0]["points_in_group"] == min(n, 1000) and d["points_given"] == n
+            assert len(d["position_difference_m"]) >= {1: 1, 10: 2, 1200: 0}[n], (name, n)
+
+
+def test_what_a_long_answer_refers_to(only_grids):
+    """Nothing is lost where a long answer says "as alternative" or "as at 0": what it refers to stands in it."""
+    from test_check import at
+    only_grids("au_icsm_A66_National_13_09_01.tif")
+    points = [list(at(20255, 144.96 + i / 1000, -37.81)) for i in range(12)]
+    d, r = ms.check_transformation(20255, 7855, points, tolerance=0.05), gb.check(20255, 7855, points, tolerance=0.05)
+    g, h = d["groups"][0], r.groups[0]
+    assert len(d["position_difference_m"]) >= 10 and None not in d["position_difference_m"] and not any(d["position_reason"] + d["distance_reason"])
+    assert g["message"] == h.message and g["relative_to"]["grids"][0]["sha256"] == h.relative_to.grids[0].sha256 and h.relative_to.operation == h.way_gives.name
+    if h.alternative is not None:                                # PROJ 9.5.1 lists none here, and its answer is short enough as it is
+        assert g["way_gives"] == "as alternative" and h.way_gives == h.alternative and g["relative_to"]["operation"] == "as alternative" and d["position_reason"] == []
+    points = [list(at(31370, 4.4 + i / 1000, 50.9)) for i in range(30)]
+    d, r = ms.check_transformation(31370, 3812, points), gb.check(31370, 3812, points)
+    n = len(d["position_reason"])
+    assert n >= 10 and d["position_reason"] == [r.position_reason[0]] + ["as at 0"] * (n - 1) and set(r.position_reason) == {r.position_reason[0]}
 
 
 def test_there_is_no_language_model_in_it():

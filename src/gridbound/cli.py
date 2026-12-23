@@ -1,6 +1,7 @@
 """The command line: gridbound check | bound | area | list | rebuild.
 
     gridbound check 31370 3812 152287 176569
+    gridbound check 28355 7855 320422 5813290 321422 5813290 --tolerance 0.02
     gridbound bound 31370 3812 "BD72 to ETRS89 (2)" 105000 195000 105100 195000
     gridbound bound 31370 3812 15928 105000 195000 105100 195000 --direction
     gridbound area  31370 3812 15928 105000 195000 105100 195000 105100 195100 105000 195100
@@ -72,12 +73,14 @@ def main(argv=None) -> int:
                                  "distances, areas and directions. Where the grid is at hand, use the grid.")
     ap.add_argument("--version", action="version", version=f"gridbound {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("check", help="which operation pyproj uses between two systems at these points, whether a grid is missing or not used, and what to do",
+    p = sub.add_parser("check", help="which operation pyproj uses between two systems at these points, whether a grid is missing or not used, what to do, and how many metres it makes",
                        description="Describes what pyproj.Transformer.from_crs(source, target, always_xy=True) does with its default settings, in this "
-                       "environment, at these points. Reads no table, downloads nothing. Exit status 0 with a diagnosis, 1 where the answer is undetermined.")
+                       "environment, at these points. Where PROJ can reach the grid, both operations are run, and the difference is given in metres: in position, and "
+                       "in the distance from each point to the next. Reads no table, downloads nothing. Exit status 0 with a diagnosis, 1 where the answer is undetermined.")
     p.add_argument("source_crs", help="the system the points are in, for example 31370 or EPSG:31370")
     p.add_argument("target_crs", help="the system they are transformed to")
     p.add_argument("coordinates", nargs="+", type=float, metavar="X Y", help="x and y of each point in the source system: easting or longitude first")
+    p.add_argument("--tolerance", type=float, help="in metres: also say whether the differences are within this, beyond it, or neither shown")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
     for name, text in (("bound", "the bound for the distance (or direction) between two points"), ("area", "the bound for the area of a polygon")):
         p = sub.add_parser(name, help=text)
@@ -105,7 +108,10 @@ def main(argv=None) -> int:
         if len(a.coordinates) % 2:
             ap.error("check takes the points as x y pairs")
         from ._check import UNDETERMINED, check
-        r = check(_crs(a.source_crs), _crs(a.target_crs), list(zip(a.coordinates[::2], a.coordinates[1::2])))
+        try:
+            r = check(_crs(a.source_crs), _crs(a.target_crs), list(zip(a.coordinates[::2], a.coordinates[1::2])), a.tolerance)
+        except ValueError as e:                             # a tolerance that is none
+            ap.error(str(e))
         print(json.dumps(r.as_dict(), indent=1) if a.json else r)
         return 1 if r.status == UNDETERMINED else 0
 

@@ -18,7 +18,7 @@ r.groups[0].alternative.name              # "BD72 to ETRS89 (3)", stated at 0.01
 print(r)                                  # all of it in words, with the file, its address and the command
 ```
 
-On the command line that is `gridbound check 31370 3812 152287 176569`, with `--json` for the result as data. The exit status is 0 when there is a diagnosis and 1 when the answer is undetermined.
+On the command line that is `gridbound check 31370 3812 152287 176569`, with `--json` for the result as data. The exit status is 0 when there is a diagnosis and 1 when the answer is undetermined. Where PROJ can reach the grid, `check` also says [how many metres](#how-many-metres) lie between the two operations.
 
 **What it describes.** What `pyproj.Transformer.from_crs(source, target, always_xy=True)` does with its default settings, in this environment, at these points. QGIS, GDAL, or a Transformer built with other options may choose otherwise. It describes a choice; it does not judge the accuracy on the ground. It works for any two horizontal systems pyproj knows, reads no table of this package, downloads nothing itself, and changes no setting.
 
@@ -72,6 +72,48 @@ new = old.to_crs(4283).to_crs(7855)  # through GDA94, EPSG:4283
 Here `old.to_crs(7855)` in one call ends 204.86 m away from that. Each of the two steps can be checked in the same way.
 
 **Not covered:** compound systems, which carry heights; transformations that depend on time; software other than pyproj. At sea PROJ can use an operation that is stated coarser than one it lists for an offshore area, and `check` does not say so: an area of use is a box, and a box does not tell land from sea.
+
+### How many metres
+
+Where PROJ can reach the grid, `check` runs both operations at your points, the one you get and the one with the grid, and gives the difference:
+
+```python
+# two points in Belgium, 1 km apart, with the Belgian grid installed
+points = [(152287, 176569), (153287, 176569)]
+r = check(31370, 4326, points, tolerance=0.02)
+r.position_difference_m      # (0.142506, 0.154559): one for each point
+r.distance_difference_m      # (-0.014999,): one from each point to the next
+r.position_verdict           # "not shown"
+r.distance_verdict           # "within"
+r.groups[0].relative_to      # the grid operation, the file and its SHA-256
+```
+
+On the command line the tolerance is `--tolerance 0.02`. PROJ computes both routes. No table of this package is read, and nothing is estimated: without the grid there is no number relative to it.
+
+**Which two routes.** The operation in use, and:
+
+| Where | The other route |
+|---|---|
+| `better_installed` | the better operation |
+| `grid_alternative`, with its file at hand | the alternative; neither of the two is called better |
+| `grid_to_related_system`, with its file at hand | the grid operation to the related system, with the two systems taken as equal |
+| a ballpark operation, with no grid at hand | the way `check` found: the only number without a grid, and `kind` says so |
+| `grid_used` | none: the operation in use already uses the grid, and a 0 would read as a statement about the ground |
+| everywhere else | none |
+
+A grid is at hand when its file is installed, or when you have switched PROJ's network on and PROJ reads it there. `relative_to` then has the hash of the file, or, for a grid read over the network, its address and no hash. A number that is not there is `None`, and `position_reason` or `distance_reason` says why: for a grid that is not at hand, the file to install, and the network as the second way.
+
+**How it is measured.** For a position, both results are turned into longitude and latitude, and the geodesic distance between them is taken on the ellipsoid. Map coordinates are never subtracted: in Web Mercator at 50.9° north a metre is 1.58 units, and some systems count in feet. For a distance, the geodesic distance from a point to the next by the operation in use, minus the same by the other route. **This is not the quantity of `distance_bound`,** which bounds the plane distance in the target system.
+
+**`allowance_m`** is what rounding and PROJ's inverse can add to a number: 0.05 mm. It was measured on the projected systems of EPSG, 5,340 of them with PROJ 9.8.1 and 5,268 with 9.5.1. The largest was 0.005 mm, but for the urban systems of Colombia (0.05 mm) and the Laborde projection of Madagascar (0.05 mm, and 0.12 mm with PROJ 9.5.1). At a point where PROJ's inverse does not keep to the allowance there is no number. A second program, written apart, ran both routes from its own text of every operation, in 14 cases of 10,000 points each, with both versions of PROJ: no number differed by more than 0.001 mm.
+
+**The verdicts.** `tolerance`, in metres, asks for one on the positions and one on the distances. "within": every difference, with the allowance added, is at most the tolerance. "beyond": at least one, with the allowance taken off, is larger. "not shown": everything else, and wherever a number is missing. A verdict covers the points asked. It says how far two routes lie apart, and not whether coordinates are right on the ground.
+
+**Between WGS 84 and ETRS89** the number compares the route to WGS 84 with the operation PROJ uses, and the route to ETRS89 with the grid. The two systems are taken as equal, as EPSG:1149 does at a stated accuracy of 1 m, so this is not the distance to a true WGS 84 position. For a position and a tolerance below 1 m the verdict is "not shown". A distance does get a verdict, because a distance differs by at most 0.1 mm per kilometre between the two systems, and that much is added to the allowance.
+
+That figure comes from EPSG's own operations. It registers some from every realisation of WGS 84 to an ITRF, and from every ITRF to the realisations of ETRS89. All 34 chains of them were run, for every year from 1989 to 2030 and for pairs of points all over Europe, 10 m to 1,000 km apart. The largest difference was 0.078 mm per kilometre. The motion of the plate turns one system against the other as a whole, which moves positions and leaves distances alone. The figure is about the two systems, not about ground that moves within Europe.
+
+**Many points.** `check` asks at most 1,000. Of more, those asked have a number and the others `None`, and there are no distances, since the points asked are then not neighbours. There is no distance either between two neighbours in different groups, where the operations compared are not the same.
 
 ## The rounding of areas
 
@@ -258,7 +300,7 @@ Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01
 | `direction_bound` | the bound for the direction from the first point to the second, in radians |
 | `area_bound` | the bound for the area of a polygon, in square metres |
 | `grid_order` | the grids an operation has a table against, in PROJ's ranking |
-| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, and what to do ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); not in 0.2.0 |
+| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); not in 0.2.0 |
 
 ## Install from source, test, rebuild
 
