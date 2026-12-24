@@ -2,6 +2,24 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
+## 0.4.1
+
+Not published yet.
+
+**New in `check`, only with a `tolerance`: the stated accuracy is set against it.** Where a group has no number in metres, its message said "position and distance not shown, because there is no number in metres here". It said so even where all is in order, since with the grid installed and in use there is nothing left to compare it with. The message now says what is stated. In Brussels, for 0.05 m, without the Belgian grid:
+
+> For the tolerance of 0.05 m: the operation in use is stated at 0.2 m, which is more. The one with the missing grid is stated at 0.01 m, which is within it. A stated accuracy is an estimate, not a bound.
+
+- It also says where a change of projection alone is exact by definition, where the operation has no stated accuracy, and where the stated accuracy does not hold at the points.
+- Where `check` names a way around a ballpark operation, one more sentence says whether the stated accuracy of that way is within the tolerance.
+- On the command line the last line about the tolerance says the same in short. Where the groups do not all say the same, it points to them.
+
+Without a tolerance every answer is word for word that of 0.4.0. With one, no verdict changed, no status, no advice, no number and no field. [`docs/USE.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#how-many-metres) says what "not shown" means. In the MCP server the description of `check_transformation` has one sentence more, and an answer that would be too long now loses its scopes and names of areas before its last numbers.
+
+**One repair in `check`.** PROJ has no way back to longitude and latitude for a few projections, Wagner VII for one. Such a system asked against itself raised pyproj's `ProjError`. The answer is now `undetermined`, with that as the reason. No system of EPSG is one; 4 of ESRI are with PROJ 9.8.1, and 24 with 9.5.1.
+
+No table changed and no bound.
+
 ## 0.4.0
 
 Version of 24 December 2026.

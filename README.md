@@ -1,6 +1,6 @@
 # GridBound
 
-**Research software, version 0.4.0. Bounds are relative to the grid, not to the ground. The [proof document](https://github.com/geospatial-machines/gridbound/blob/main/docs/PROOF.md) has been read by AI models. The code is licensed under Apache-2.0.**
+**Research software, version 0.4.1. Bounds are relative to the grid, not to the ground. The [proof document](https://github.com/geospatial-machines/gridbound/blob/main/docs/PROOF.md) has been read by AI models. The code is licensed under Apache-2.0.**
 
 A coarse coordinate transformation, such as a 7-parameter Helmert, can be far off in position and still nearly right in the distance between two nearby points. If you transform points with such an operation instead of the national grid, by how much can a distance, a direction or an area between them differ from what the grid gives? `gridbound` answers with an upper bound, offline, from small tables, where the grid is not at hand.
 
@@ -139,15 +139,9 @@ A result without a bound comes back with `bound: null` and its `reason`, and the
 
 ## Where the tests have run
 
-**Version 0.4.0,** with the grid files:
+**Version 0.4.1,** with the grid files: 331 passed and 1 skipped on macOS, Apple silicon, with Python 3.10 to 3.13 and 3.15. 3.10 and 3.11 had PROJ 9.5.1, the others 9.8.1. The skipped test needs a block table that does not exist.
 
-- **macOS, Apple silicon:** Python 3.10 to 3.13 and 3.15; 315 passed, 1 skipped
-- **Linux, x86-64 (GitHub):** Python 3.10 to 3.15; 315 passed, 1 skipped
-- **Windows, x86-64 (GitHub):** Python 3.13; 312 passed, 4 skipped
-
-3.10 and 3.11 had PROJ 9.5.1, the others 9.8.1. One skipped test needs a block table that does not exist; three check a tool for macOS and Linux.
-
-0.2.0, with the same tables, also ran on macOS with Intel code.
+**Earlier versions,** with the same tables: 0.4.0 also ran on Linux, x86-64, with Python 3.10 to 3.15, and on Windows with 3.13 (both on GitHub). 0.2.0 also ran on macOS with Intel code.
 
 ## Related work
 
@@ -162,7 +156,7 @@ This is research software. There is no promise of support. To report an error, o
 
 ## How to cite
 
-> Viktor Vindevogel (2026). *gridbound*, version 0.4.0. Geospatial Machines. https://github.com/geospatial-machines/gridbound
+> Viktor Vindevogel (2026). *gridbound*, version 0.4.1. Geospatial Machines. https://github.com/geospatial-machines/gridbound
 
 A bound that is quoted needs its table and its grid with it: `table_version` and `relative_to`. The grids have credits of their own, in [`NOTICE`](https://github.com/geospatial-machines/gridbound/blob/main/NOTICE).
 
