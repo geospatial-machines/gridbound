@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gridbound"
-version = "0.3.1"
+version = "0.4.0"
 description = "Bounds on the distortion that a coarse datum transformation adds to distances, areas and directions."
 readme = "README.md"
 requires-python = ">=3.10"

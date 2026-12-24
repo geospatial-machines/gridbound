@@ -2,7 +2,9 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
-## Not released
+## 0.4.0
+
+Not published yet.
 
 **For users of the MCP server, two things change:**
 

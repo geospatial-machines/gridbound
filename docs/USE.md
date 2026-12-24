@@ -297,11 +297,11 @@ Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01
 
 ## The tools of the MCP server
 
-*The list in this form, `instead`, and numbers in every tool are in the development version, not in 0.3.0.*
+*New in 0.4.0: the list in this form, `instead`, and numbers in every tool. `grid_order` is no longer among the tools.*
 
 | Tool | What it returns |
 |---|---|
-| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)) |
+| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); new in 0.3.0 |
 | `list_operations` | the coarse operations that have a table, in three steps, below |
 | `distance_bound` | the bound for the distance between two points, in metres |
 | `direction_bound` | the bound for the direction from the first point to the second, in radians |

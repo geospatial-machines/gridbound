@@ -1235,7 +1235,7 @@ def test_the_words_about_proj_pyproj_and_epsg(only_grids):
     read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile, _check.GridRead, _check.RelativeTo)})
     read["USE.md"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
     read["USE.md, the server"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## The tools of the MCP server")
-    for heading in ("## Not released", "## 0.3.1", "## 0.3.0"):
+    for heading in ("## 0.4.0", "## 0.3.1", "## 0.3.0"):
         read[f"CHANGELOG.md, {heading}"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), heading)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     read["README.md"] = readme[:readme.index("distance_bound")]

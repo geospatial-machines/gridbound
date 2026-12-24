@@ -126,4 +126,4 @@ def test_the_block_variant_is_never_tighter():
 
 def test_public_names():
     assert set(gridbound.__all__) >= {"distance_bound", "distance_bounds", "available", "use_tables", "check", "CheckResult", "GridRead", "RelativeTo"}
-    assert gridbound.__version__.startswith("0.3")
+    assert gridbound.__version__.startswith("0.4")
