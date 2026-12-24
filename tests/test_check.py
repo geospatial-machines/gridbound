@@ -4,6 +4,7 @@ The outcomes for the table ROWS were written down before the code, from a separa
 from the registered operations in PROJ's database, before check was run on them. Where a first expectation did not hold,
 the test says what holds and why. Every test chooses the grid files PROJ can see; most see none and run everywhere."""
 import ast
+import dataclasses
 import hashlib
 import json
 import math
@@ -915,7 +916,7 @@ def test_where_there_is_no_number_there_is_a_reason(only_grids):
         assert (r.position_difference_m, r.distance_difference_m, r.position_reason, r.distance_reason) == ((None, None), (None,), (why, why), (why,)), k
         assert (g.kind, g.relative_to, g.allowance_m) == (None, None, None), k
         assert {r.position_verdict, r.distance_verdict, g.position_verdict, g.distance_verdict} == {"not shown"}, k
-        assert g.message.endswith("For the tolerance of 0.05 m: position and distance not shown, because there is no number in metres here."), k
+        assert "For the tolerance of 0.05 m: " in g.message and "no number in metres here" not in g.message, k
     r = check(3004, 7792, at(3004, 12.5, 41.9))                  # a file without an address: the network is no second way to it
     assert r.position_reason[0].startswith("No number without the grid ") and r.position_reason[0].endswith(": PROJ gives no address for it.")
 
@@ -1058,6 +1059,112 @@ def test_the_verdicts_between_wgs_84_and_etrs89(only_grids):
 def test_a_tolerance_that_is_none(tolerance):
     with pytest.raises(ValueError, match="tolerance must be a positive number of metres"):
         check(31370, 4326, (152287, 176569), tolerance=tolerance)
+
+
+# ------------------------------------------------------------------ the tolerance, where there is no number in metres
+UNSTATED = "+proj=longlat +ellps=intl +towgs84=-106.8686,52.2978,-103.7239,-0.3366,0.457,-1.8422,-1.2747"
+ESTIMATE = " A stated accuracy is an estimate, not a bound."
+
+
+def last(r):
+    """The last line about the tolerance, as the command line prints it."""
+    [line] = [line for line in str(r).splitlines() if line.startswith("tolerance ")]
+    return line.split(" asked: ")[1]
+
+
+@pytest.mark.parametrize("a, b, lon, lat, files, tolerance, message, line", [
+    (3812, 25831, 4.4, 50.9, [], 0.05, "a change of projection alone is exact by definition, apart from rounding.", "a change of projection alone, exact apart from rounding"),
+    (3812, 25831, 12.0, 42.0, [], 0.05, "a change of projection alone is exact by definition, apart from rounding.", "a change of projection alone, exact apart from rounding"),
+    (UNSTATED, 4326, 4.4, 50.9, [], 2, "the operation in use has no stated accuracy to set against it.", "the operation in use has no stated accuracy"),
+    (31370, 3812, 12.0, 42.0, [], 0.5, "the stated accuracy does not hold at this point.", "the stated accuracy does not hold there"),
+    (4312, 4258, *EMPTY["Rosenheim"], [AT], 0.5, "the stated accuracy does not hold at this point.", "the stated accuracy does not hold there"),
+    (31370, 3812, 4.4, 50.9, [], 0.05, "the operation in use is stated at 0.2 m, which is more. The one with the missing grid is stated at 0.01 m, which is within it." + ESTIMATE,
+     "the operation in use is stated at 0.2 m, more than that; the one with the missing grid at 0.01 m, within it; an estimate, not a bound"),
+    (31370, 3812, 4.4, 50.9, [], 0.005, "the operation in use is stated at 0.2 m, which is more. The one with the missing grid is stated at 0.01 m, which is more." + ESTIMATE,
+     "the operation in use is stated at 0.2 m, more than that; the one with the missing grid at 0.01 m, more than that; an estimate, not a bound"),
+    (31370, 3812, 4.4, 50.9, [BE], 0.05, "the operation in use is stated at 0.01 m, which is within it." + ESTIMATE, "the operation in use is stated at 0.01 m, within it; an estimate, not a bound"),
+    (31370, 4326, 4.4, 50.9, [], 0.05, "the operation in use is stated at 1 m, which is more." + ESTIMATE, "the operation in use is stated at 1 m, more than that; an estimate, not a bound"),
+    (28355, 7855, 144.96, -37.81, [], 0.05, "the operation in use is stated at 0.01 m, which is within it." + ESTIMATE, "the operation in use is stated at 0.01 m, within it; an estimate, not a bound")],
+    ids=["projection", "projection, outside the area", "nothing stated", "outside the area", "no value in the grid", "grid missing", "grid missing, neither within", "grid used", "related system", "other scope"])
+def test_the_stated_accuracy_against_the_tolerance(a, b, lon, lat, files, tolerance, message, line, only_grids):
+    """Where a group has no number in metres. The verdicts stay "not shown"; a grid is spoken of only where it is missing, not where it leads to another
+    system or has another scope."""
+    only_grids(*files)
+    p = at(a, lon, lat)
+    r, plain = check(a, b, p, tolerance), check(a, b, p)
+    assert r.groups[0].message == f"{plain.groups[0].message} For the tolerance of {tolerance:g} m: {message}"
+    assert (r.position_verdict, r.distance_verdict) == ("not shown", "not shown") and last(r) == line
+    many = check(a, b, [p] * 3, tolerance)                       # and for more points than one
+    assert many.groups[0].message.endswith(message.replace("this point", "these points")) and last(many) == line
+
+
+def test_equal_counts_as_within(only_grids):
+    """The stated accuracy is 0.2 m; a tolerance that comes out of a sum is taken with six decimals, as a stated accuracy is."""
+    only_grids()
+    p = at(31370, 4.4, 50.9)
+    say = lambda t: check(31370, 3812, p, t).groups[0].message.partition("the operation in use is stated at 0.2 m, which is ")[2].split(".")[0]
+    assert 0.3 - 0.1 < 0.2 and [say(t) for t in (0.2, 0.3 - 0.1, 0.200001, 0.199999, 0.1)] == ["within it", "within it", "within it", "more", "more"]
+
+
+def test_the_way_against_the_tolerance(only_grids):
+    """Near Melbourne the default is 205 m off, and beyond any such tolerance. The way check names is stated at 1.01 m: that is said as well."""
+    only_grids()
+    p, estimate = at(20255, 144.96, -37.81), "; that is an estimate, not a bound."
+    for tolerance, size, short in ((2, "within the tolerance", "within it"), (1.01, "within the tolerance", "within it"), (1, "more than the tolerance", "more than that")):
+        r = check(20255, 7855, p, tolerance)
+        assert r.groups[0].message.endswith(f" and not whether coordinates are right on the ground. The way above is stated at 1.01 m, which is {size}{estimate}")
+        assert last(r) == f"position beyond, distance not shown; the way above is stated at 1.01 m, {short}; an estimate, not a bound"
+    # where PROJ's inverse does not hold there is no number, and a way all the same
+    r = check(4220, "ESRI:102223", (11.93, -9.4), 100)
+    [g] = r.groups
+    assert g.kind is None and f" For the tolerance of 100 m: the operation in use has no stated accuracy to set against it. The way above is stated at {g.way_gives.accuracy_m:g} m, which is within the tolerance{estimate}" in g.message
+    assert last(r) == f"the operation in use has no stated accuracy; the way above is stated at {g.way_gives.accuracy_m:g} m, within it; an estimate, not a bound"
+    # a way through an operation without a stated accuracy, and a better operation that is no ballpark one's way
+    unstated = dataclasses.replace(g, way_gives=dataclasses.replace(g.way_gives, accuracy_m=None))
+    assert [_check._way_against(unstated, 100, short) for short in ("", "_short")] == [["the way above has no stated accuracy to set against the tolerance"], ["the way above has no stated accuracy"]]
+    assert _check._way_against(dataclasses.replace(g, ballpark=False), 100) == []
+
+
+def test_a_ballpark_operation_has_no_stated_accuracy(only_grids):
+    """PROJ 9.5.1 writes 0 m for a few of them, from Makassar (Jakarta) to MGI for one. That is no accuracy to go by."""
+    only_grids()
+    r = check(4804, 9271, (119.93126, -2.24917), 300)
+    said = "For the tolerance of 300 m: the operation in use has no stated accuracy to set against it."
+    assert r.groups[0].ballpark and said in r.groups[0].message and last(r) == "the operation in use has no stated accuracy"
+    g = dataclasses.replace(r.groups[0], operation=dataclasses.replace(r.groups[0].operation, accuracy_m=0.0))
+    assert _check._stated_against(g, 300) == ["the operation in use has no stated accuracy to set against it"]
+
+
+def test_the_last_line_where_the_groups_differ(only_grids):
+    """It points to them. Where all of them say the same, it says that; where one has a verdict other than "not shown", the verdicts for all points come first;
+    and a group that is undetermined keeps its old words."""
+    only_grids()
+    here, there, nan = at(31370, 4.4, 50.9), at(31370, 12.0, 42.0), (math.nan, 1)
+    see = "see what each group says of it"
+    assert [last(check(31370, 3812, p, 0.05)) for p in ([here, there], [here, nan])] == [see] * 2
+    r = check(31370, 3812, [here, nan], 0.05)
+    assert r.groups[1].message == "A coordinate is not finite. For the tolerance of 0.05 m: position and distance not shown, because there is no number in metres here."
+    assert last(check(31370, 3812, nan, 0.05)) == "position not shown, distance not shown"
+    melbourne = [at(20255, 144.96, -37.81), at(20255, 144.97, -37.81)]
+    assert last(check(20255, 7855, [*melbourne, nan], 2)) == "position beyond, distance not shown; " + see
+    [one, two] = check(20255, 7855, [melbourne[0], at(20255, 147.33, -42.88)], 2).groups     # Hobart: another area of interest, or another operation in between
+    assert (one.position_verdict, two.position_verdict) == ("beyond", "beyond") and one.message != two.message
+
+
+def test_the_document_has_the_sentences_on_the_tolerance(only_grids):
+    """Both sentences for Brussels under "How many metres" in docs/USE.md, without the grid and with it, and the figures for Melbourne."""
+    use = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "### How many metres")
+    quoted = [line[2:] for line in use.splitlines() if line.startswith("> For the tolerance of")]
+    only_grids()
+    said = [check(31370, 3812, (152287, 176569), 0.05).groups[0].message]
+    if have_grid(BE):
+        only_grids(BE)
+        said.append(check(31370, 3812, (152287, 176569), 0.05).groups[0].message)
+        only_grids()
+    assert len(quoted) == 2 and all(s.endswith(" " + q) for s, q in zip(said, quoted))
+    r = check(20255, 7855, (320422, 5813290), 2)
+    assert r.position_verdict == "beyond" and "The way above is stated at 1.01 m, which is within the tolerance" in r.groups[0].message
+    assert 'the position is "beyond" a tolerance of 2 m, while the way `check` names is stated at 1.01 m, which is within it' in use
 
 
 def test_the_result_as_data(only_grids):

@@ -113,6 +113,27 @@ A grid is at hand when its file is installed, or when you have switched PROJ's n
 
 **The verdicts.** `tolerance`, in metres, asks for one on the positions and one on the distances. "within": every difference, with the allowance added, is at most the tolerance. "beyond": at least one, with the allowance taken off, is larger. "not shown": everything else, and wherever a number is missing. A verdict covers the points asked. It says how far two routes lie apart, and not whether coordinates are right on the ground.
 
+**What "not shown" means.** That `check` cannot tell from two routes; it is no sign that something is amiss. With the grid installed and in use there is nothing left to compare it with, so the verdicts are "not shown" there as well. *New in 0.4.1:* where a group has no number in metres, its message sets the stated accuracy against the tolerance instead. In Brussels, for a tolerance of 0.05 m, first without the Belgian grid and then with it:
+
+> For the tolerance of 0.05 m: the operation in use is stated at 0.2 m, which is more. The one with the missing grid is stated at 0.01 m, which is within it. A stated accuracy is an estimate, not a bound.
+
+> For the tolerance of 0.05 m: the operation in use is stated at 0.01 m, which is within it. A stated accuracy is an estimate, not a bound.
+
+The first of these that applies is said:
+
+| Where | What the message says |
+|---|---|
+| no datum transformation | a change of projection alone is exact by definition, apart from rounding |
+| the operation has no stated accuracy, and a ballpark one never has | that there is none to set against the tolerance |
+| the points lie outside its area of use, or its grid file has no value there | that the stated accuracy does not hold at these points |
+| everywhere else | whether the stated accuracy is within the tolerance, and where a grid is missing, that of the operation with it; equal counts as within |
+
+The verdicts themselves are as they were, and so are the fields of the result. An `undetermined` group says "not shown", as before.
+
+**The way around a ballpark operation** gets a sentence of its own, also where there is a number. The verdicts are about the operation PROJ takes by default. So near Melbourne, from AGD66 to GDA2020, the position is "beyond" a tolerance of 2 m, while the way `check` names is stated at 1.01 m, which is within it.
+
+On the command line the last line about the tolerance says the same in short. Where the groups do not all say the same, it points to them.
+
 **Between WGS 84 and ETRS89** the number compares the route to WGS 84 with the operation PROJ uses, and the route to ETRS89 with the grid. The two systems are taken as equal, as EPSG:1149 does at a stated accuracy of 1 m, so this is not the distance to a true WGS 84 position. The verdicts allow for how much the two systems can differ: up to 1.3 m in a position, and 0.1 mm per kilometre in a distance. That is added to the allowance. So a position is never "within" for a tolerance below 1.3 m, while a distance can be at a few millimetres.
 
 Both figures come from EPSG's own operations. It registers some from every realisation of WGS 84 to an ITRF, and from every ITRF to the realisations of ETRS89. All 34 chains of them were run, for every year from 1989 to 2030 and for pairs of points all over Europe, 10 m to 1,000 km apart. The largest differences were 1.225 m in a position, in 2030, and 0.078 mm per kilometre in a distance. The motion of the plate turns one system against the other as a whole, which moves positions and leaves distances alone. The figures are about the two systems, not about ground that moves within Europe.

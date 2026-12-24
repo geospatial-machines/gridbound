@@ -96,24 +96,27 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
     each point to the next, the distance by the operation in use minus that by the other route. The group says what a
     number is relative to. null means no number, and `position_reason` or `distance_reason` says why, at the same place in
     the list. With a `tolerance` in metres each gets a verdict: "within", "beyond" or "not shown". They compare two
-    routes, and say nothing about the ground.
+    routes, and say nothing about the ground. Without a number the verdict is "not shown", and `message` sets the stated
+    accuracy against the tolerance instead.
 
-    A long answer is shortened: scopes and names of areas are cut; "as alternative" or "as at 0" refers to what stands
-    there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to their
+    A long answer is shortened: scopes and names of areas are cut, or left out; "as alternative" or "as at 0" refers to
+    what stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to their
     first entries, while `points_given` and `points_in_group` say how many there are."""
     from ._check import check
     r = check(_crs(source_crs), _crs(target_crs), points, tolerance)
-    for most, longest in ((m, n) for m in (50, 20, 10, 5, 2, 1, 0) for n in (300, 150, 75, 40, 25)):      # the texts give way first, then the lists
-        d = r.as_dict(most_points=most, longest=longest)
-        if longest == 25:
-            _said_once(d)
+    # the texts give way first, then the lists; with a tolerance the message is longer, and then the scopes and areas go altogether before the last two numbers do
+    for most, longest in ((m, n) for m in (50, 20, 10, 5, 2, 1, 0) for n in (300, 150, 75, 40, 25, 0) if n or (tolerance is not None and m <= 2)):
+        d = r.as_dict(most_points=most, longest=longest or 25)
+        if longest <= 25:
+            _said_once(d, leave_out=() if longest else ("scope", "area"))
         if len(json.dumps(d, indent=2)) < LONGEST_ANSWER * max(len(r.groups), 1):
             break
     return d
 
 
-def _said_once(d: dict) -> None:
-    """Takes out of an answer of check what stands in it elsewhere, and what is null in an operation or a grid file."""
+def _said_once(d: dict, leave_out=()) -> None:
+    """Takes out of an answer of check what stands in it elsewhere, what is null in an operation or a grid file, and the fields
+    of an operation named in `leave_out`."""
     for k in ("position_reason", "distance_reason"):
         first = {}
         d[k] = [why if why is None or first.setdefault(why, i) == i else f"as at {first[why]}" for i, why in enumerate(d[k])] if any(d[k]) else []
@@ -123,9 +126,9 @@ def _said_once(d: dict) -> None:
             other["operation"] = next((f"as {name}" for name, op in (("alternative", alt), ("way_gives", gives)) if op and op["name"] == other["operation"]), other["operation"])
         if gives and gives == alt:
             g["way_gives"] = "as alternative"
-        for entry, fields in [(op, ("source_crs", "target_crs")) for op in (g["operation"], alt, gives) if op] + [(f, ("sha256", "url")) for f in (other or {}).get("grids", ())]:
+        for entry, fields in [(op, ("source_crs", "target_crs", *leave_out)) for op in (g["operation"], alt, gives) if op] + [(f, ("sha256", "url")) for f in (other or {}).get("grids", ())]:
             for field in fields:
-                if entry[field] is None:
+                if entry[field] is None or field in leave_out:
                     del entry[field]
 
 

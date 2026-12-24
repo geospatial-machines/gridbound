@@ -168,7 +168,26 @@ TEXTS = {
     "why_close_related": "a difference is closer to it than the two systems can differ",
     "related_allows": "The verdicts allow for how much the two systems can differ: up to {position:g} m in a position, and {rate:g} mm per km in a distance.",
     "ground": "This says how far two routes lie apart, and not whether coordinates are right on the ground.",
-    "no_verdict": "For the tolerance of {tolerance}: position and distance not shown, because there is no number in metres here.",
+    "no_verdict": "position and distance not shown, because there is no number in metres here",
+    # the tolerance in a group without a number in metres: what is stated is set against it. In the message; and in short, for the last line in words
+    "for_tolerance": "For the tolerance of {tolerance}: {said}.",
+    "exact": "a change of projection alone is exact by definition, apart from rounding",
+    "exact_short": "a change of projection alone, exact apart from rounding",
+    "not_stated": "the operation in use has no stated accuracy to set against it",
+    "not_stated_short": "the operation in use has no stated accuracy",
+    "stated_elsewhere": "the stated accuracy does not hold at {points}",
+    "stated_elsewhere_short": "the stated accuracy does not hold there",
+    "stated": "the operation in use is stated at {accuracy:g} m, which is {size}",
+    "stated_short": "the operation in use is stated at {accuracy:g} m, {size}",
+    "stated_with_grid": "the one with the missing {grids} is stated at {accuracy:g} m, which is {size}",
+    "stated_with_grid_short": "the one with the missing {grids} at {accuracy:g} m, {size}",
+    "estimate": "a stated accuracy is an estimate, not a bound",
+    "estimate_short": "an estimate, not a bound",
+    "way_stated": "the way above is stated at {accuracy:g} m, which is {size}; that is an estimate, not a bound",
+    "way_stated_short": "the way above is stated at {accuracy:g} m, {size}; an estimate, not a bound",
+    "way_not_stated": "the way above has no stated accuracy to set against the tolerance",
+    "way_not_stated_short": "the way above has no stated accuracy",
+    "see_groups": "see what each group says of it",
     # why there is no number
     "none_no_datum_change": "PROJ applies no datum transformation between these two systems, so there is no other route to compare with.",
     "none_grid_used": "The operation in use already uses the grid, so there is nothing to compare it with.",
@@ -285,7 +304,8 @@ class CheckResult:
     added, is at most the tolerance. "beyond": at least one, with the allowance taken off, is larger. "not shown":
     everything else, and wherever a number is missing. Where a related system stands in, both verdicts allow for how
     much the two systems can differ as well. A verdict says how far two routes lie apart, and not whether coordinates are
-    right on the ground."""
+    right on the ground. Where a group has no number at all, its message sets the stated accuracy of the operation against the
+    tolerance instead: an estimate, so the verdict stays "not shown"."""
     status: str
     groups: tuple
     source_crs: str
@@ -339,9 +359,20 @@ class CheckResult:
             lines += [f"{self.status}: {self.reason}", ""]
         lines += self._from_point_to_point()
         if self.tolerance_m is not None and self.groups:
-            lines += [f"tolerance {self.tolerance_m:g} m, for the {'point' if self.points_asked == 1 else f'{self.points_asked:,} points'} asked: position {self.position_verdict}, distance {self.distance_verdict}", ""]
+            lines += [f"tolerance {self.tolerance_m:g} m, for the {'point' if self.points_asked == 1 else f'{self.points_asked:,} points'} asked: {self._for_the_tolerance()}", ""]
         return "\n".join(lines + ([self.note] if self.note else []) + [
             f"{self.source_crs} to {self.target_crs}; PROJ {self.proj_version}, pyproj {self.pyproj_version}, EPSG {self.epsg_version}, PROJ's network {'on' if self.network_on else 'off'}"])
+
+    def _for_the_tolerance(self) -> str:
+        """The verdicts; for a group without a number in metres, what its message says instead; and where that is not the same for every
+        group, that each says its own."""
+        verdicts = lambda r: f"position {r.position_verdict}, distance {r.distance_verdict}"
+        said = {"; ".join([verdicts(g)] if g.status == UNDETERMINED else ([verdicts(g)] if g.kind else _stated_against(g, self.tolerance_m, "_short"))
+                          + _way_against(g, self.tolerance_m, "_short")) for g in self.groups}
+        if len(said) == 1 and all(verdicts(g) == verdicts(self) for g in self.groups):
+            return said.pop()
+        shown = {self.position_verdict, self.distance_verdict} != {NOT_SHOWN}
+        return "; ".join([verdicts(self)] * shown + [TEXTS["see_groups"]])
 
     def _from_point_to_point(self) -> list:
         """The differences of the distances: each of them for a few points, for many what they span."""
@@ -1105,7 +1136,8 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
     a grid the diagnosis names. They take a grid that is at hand: installed, or read by PROJ over its network. Without it
     there is no number relative to the grid, and the reason names the file. One number needs no grid: where the operation
     in use is a ballpark one and check found a way to another, the two are compared. A number says how far two routes lie
-    apart, and not whether coordinates are right on the ground. `tolerance`, in metres, asks for a verdict.
+    apart, and not whether coordinates are right on the ground. `tolerance`, in metres, asks for a verdict; where there is no
+    number, the message sets the stated accuracy against it instead.
 
     check downloads nothing itself, leaves PROJ's network as it is, on or off, and changes no setting of pyproj.
     Where you have switched the network on, PROJ reads the parts of a grid it needs, as in any transformation.
@@ -1365,9 +1397,10 @@ def _in_metres(asker, found, given, sampled, tolerance) -> tuple:
             more.update(kind=WITH_GRID if _grids(route.ops) else WITHOUT_GRID, allowance_m=ALLOWANCE_M, relative_to=_relative_to(route.ops))
             words = _metres_in_words(g, route, related, position[at], distance[inside])
             if tolerance is not None:
-                words += _verdicts_in_words(related, *numbers, tolerance, sampled)
+                words += _verdicts_in_words(related, *numbers, tolerance, sampled) + _sentences(_way_against(g, tolerance))
         elif tolerance is not None:
-            words = [T["no_verdict"].format(tolerance=f"{tolerance:g} m")]
+            first, *rest = [T["no_verdict"]] if g.status == UNDETERMINED else _stated_against(g, tolerance) + _way_against(g, tolerance)
+            words = [T["for_tolerance"].format(tolerance=f"{tolerance:g} m", said=first), *_sentences(rest)]
         groups.append(replace(g, message=" ".join([g.message, *words]), **more))
     asked = member >= 0
     fields = dict(position_difference_m=_numbers(position), position_reason=tuple(reason), distance_difference_m=_numbers(distance), distance_reason=tuple(none),
@@ -1469,6 +1502,43 @@ def _verdicts_in_words(entry, position, allowance, distance, apart, tolerance, s
     if entry is not None:
         s.append(T["related_allows"].format(position=entry["position_m"], rate=entry["distance_rate"] * 1e6))
     return s + [T["ground"]]
+
+
+def _stated_against(g, tolerance, short="") -> list:
+    """What is said of the tolerance in a group that has no number in metres, clause by clause: the first of these that applies. It is
+    no verdict, those of such a group are "not shown". With `short`, "_short", as the last line in words has it."""
+    T = TEXTS
+    if g.status == "no_datum_change":
+        return [T["exact" + short]]
+    if g.ballpark or g.operation.accuracy_m is None:         # a ballpark operation has none, also where PROJ 9.5.1 writes 0 m for it
+        return [T["not_stated" + short]]
+    if g.outside_area or g.no_grid_value:
+        return [T["stated_elsewhere" + short].format(points=_these(g.points))]
+    size = ("within it", "more than that") if short else ("within it", "more")
+    said = [T["stated" + short].format(accuracy=g.operation.accuracy_m, size=size[_more(g.operation, tolerance)])]
+    if g.status == "grid_missing":
+        lost = [f for f in g.alternative.grids if not (f.installed or f.read_by_proj)]
+        said.append(T["stated_with_grid" + short].format(grids="grids" if len(lost) > 1 else "grid", accuracy=g.alternative.accuracy_m, size=size[_more(g.alternative, tolerance)]))
+    return said + [T["estimate" + short]]
+
+
+def _way_against(g, tolerance, short="") -> list:
+    """The same for the way around a ballpark operation, where the message names one."""
+    if not (g.ballpark and g.way):
+        return []
+    if g.way_gives.accuracy_m is None:
+        return [TEXTS["way_not_stated" + short]]
+    size = ("within it", "more than that") if short else ("within the tolerance", "more than the tolerance")
+    return [TEXTS["way_stated" + short].format(accuracy=g.way_gives.accuracy_m, size=size[_more(g.way_gives, tolerance)])]
+
+
+def _more(op: CheckOperation, tolerance) -> bool:
+    """Whether a stated accuracy is more than the tolerance. It is kept to six decimals, so the tolerance is taken with as many: equal is within."""
+    return op.accuracy_m > round(tolerance, 6)
+
+
+def _sentences(clauses) -> list:
+    return [c[0].upper() + c[1:] + "." for c in clauses]
 
 
 def _joined(two) -> CheckOperation:
