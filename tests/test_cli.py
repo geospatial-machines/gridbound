@@ -57,3 +57,23 @@ def test_list(capsys):
     left_aside = sum(not o.same_operation_in_proj for o in gb.available())     # with another PROJ than the build's, some may be
     assert code == 0 and f"{len(ops)} operations" in lines
     assert lines[-1] == f"{len(ops)} operations" if not left_aside else lines[-1].startswith(f"{left_aside} of them give no bound")
+
+
+def test_list_between_two_systems(capsys):
+    _, everything = run(capsys, "list")
+    for asked, n in ((["31370"], 1), (["EPSG:26710", "32610"], 4), (["31467", "25832"], 1)):
+        code, out = run(capsys, "list", *asked)
+        *lines, last = [line for line in out.splitlines() if "give no bound with the PROJ installed here" not in line]
+        assert code == 0 and last == f"{n} operation{'s' if n > 1 else ''}" and len(lines) == n and all(line in everything.splitlines() for line in lines), asked
+    code, out = run(capsys, "list", "26710", "32610", "--json")
+    ops = json.loads(out)
+    assert code == 0 and [o["grid_rank"] for o in ops if o["operation_code"] == "EPSG:1175"] == [1, 2] and all(o in json.loads(run(capsys, "list", "--json")[1]) for o in ops)
+
+
+def test_list_where_there_is_no_table_says_what_there_is(capsys):
+    code, out = run(capsys, "list", "31370", "4326")
+    assert code == 1 and "no table for this pair of systems" in out and "EPSG:3812" in out and "gridbound check" in out
+    code, out = run(capsys, "list", "31370", "4326", "--json")
+    assert code == 1 and json.loads(out)["instead"]["targets_with_a_table"] == ["EPSG:3812"]
+    code, out = run(capsys, "list", "4326")
+    assert code == 1 and "no table from this source_crs" in out and "gridbound check" in out

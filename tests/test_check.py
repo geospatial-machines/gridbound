@@ -1163,12 +1163,14 @@ def section(text, heading):
 def test_the_words_about_proj_pyproj_and_epsg(only_grids):
     """WGS 84 and ETRS89 are two systems, and PROJ applies an operation that EPSG registers for the pair it is asked for. No
     message, docstring or document calls that a mistake."""
-    from gridbound import mcp_server
+    from gridbound import _listing, mcp_server
     read = dict(_check.TEXTS)
     read.update({"check": check.__doc__, "module": _check.__doc__, "mcp": mcp_server.check_transformation.__doc__, "instructions": mcp_server.INSTRUCTIONS})
+    read.update({"list": mcp_server.list_operations.__doc__, "any pair": _listing.ANY_PAIR, "instead": json.dumps([_listing.nothing_found(31370, 4326), _listing.nothing_found(4326, None)])})
     read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile, _check.GridRead, _check.RelativeTo)})
     read["USE.md"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
-    for heading in ("## 0.3.1", "## 0.3.0"):
+    read["USE.md, the server"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## The tools of the MCP server")
+    for heading in ("## Not released", "## 0.3.1", "## 0.3.0"):
         read[f"CHANGELOG.md, {heading}"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), heading)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     read["README.md"] = readme[:readme.index("distance_bound")]

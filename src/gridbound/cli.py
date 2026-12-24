@@ -5,7 +5,7 @@
     gridbound bound 31370 3812 "BD72 to ETRS89 (2)" 105000 195000 105100 195000
     gridbound bound 31370 3812 15928 105000 195000 105100 195000 --direction
     gridbound area  31370 3812 15928 105000 195000 105100 195000 105100 195100 105000 195100
-    gridbound list
+    gridbound list 31370 3812
     gridbound rebuild --work /tmp/gridbound-rebuild
 
 Coordinates are in the source system, easting first. Where there is no bound, no number is printed: the
@@ -98,7 +98,9 @@ def main(argv=None) -> int:
         p.add_argument("--tables", action="append", default=[], help="also look for tables in this folder (may be repeated)")
         if name == "bound":
             p.add_argument("--direction", action="store_true", help="bound the direction from the first point to the second, in radians")
-    p = sub.add_parser("list", help="the operations that have a table")
+    p = sub.add_parser("list", help="the operations that have a table, all of them or those between two systems")
+    p.add_argument("source_crs", nargs="?", help="only the operations from this system, for example 31370 or EPSG:31370")
+    p.add_argument("target_crs", nargs="?", help="and to this one")
     p.add_argument("--json", action="store_true")
     p.add_argument("--tables", action="append", default=[])
     sub.add_parser("rebuild", help="rebuild every table from the original grid files (python -m gridbound.rebuild --help)")
@@ -120,22 +122,23 @@ def main(argv=None) -> int:
     for folder in a.tables:
         gb.use_tables(folder)
     if a.command == "list":
-        ops = gb.available()
+        from . import _listing as listing
+        ops = gb.available() if a.source_crs is None else listing.chosen(a.source_crs, a.target_crs)
+        if not ops and a.source_crs is not None:
+            d = listing.nothing_found(a.source_crs, a.target_crs)
+            targets = d["instead"].get("targets_with_a_table")
+            print(json.dumps(d, indent=1) if a.json else d["reason"] + (f"; from there to {', '.join(targets)} there is one" if isinstance(targets, list) else "")
+                  + "\ngridbound check works for any two horizontal systems, at your points")
+            return 1
         if a.json:
-            print(json.dumps([dict(source_crs=o.source_crs, target_crs=o.target_crs, operation=o.operation, operation_code=o.operation_code,
-                                   stated_accuracy_m=o.stated_accuracy_m, reference=o.reference, reference_code=o.reference_code,
-                                   grid=o.grid.name, grid_sha256=o.grid.sha256, grid_rank=o.grid_rank, grids_for_operation=o.grids_for_operation,
-                                   same_operation_in_proj=o.same_operation_in_proj, kind=o.kind, variants=list(o.variants),
-                                   largest_position_difference_m=o.largest_position_difference_m, median_rate_ppm=o.median_rate_ppm,
-                                   largest_rate_ppm=o.largest_rate_ppm, validated_box=list(o.validated_box), licence=o.licence,
-                                   attribution=o.attribution) for o in ops], indent=1))
+            print(json.dumps([listing.every_field(o) for o in ops], indent=1))
             return 0
         for o in ops:
             rank = "" if o.grids_for_operation == 1 else (f", grid {o.grid_rank} of {o.grids_for_operation}" + (" (the default)" if o.grid_rank == 1 else ""))
             print(f"{o.source_crs:>12} to {o.target_crs:<12} {o.operation}  [{o.operation_code}]  against {o.reference}  "
                   f"({o.grid.name}{rank}); margin {'interval-checked' if o.kind == KIND_INTERVAL else 'estimated'}; rate median {o.median_rate_ppm:.3g} ppm, largest {o.largest_rate_ppm:.4g} ppm"
                   + ("" if o.same_operation_in_proj else "; NO BOUND HERE: PROJ here does not define this operation as the table has it"))
-        print(f"{len(ops)} operations")
+        print(f"{len(ops)} operation{'s' if len(ops) != 1 else ''}")
         differ = sum(not o.same_operation_in_proj for o in ops)
         if differ:
             print(f"{differ} of them give no bound with the PROJ installed here: its definition of the coarse operation is not the table's")

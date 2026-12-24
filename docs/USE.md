@@ -170,7 +170,7 @@ The check at run time compares the definition of the coarse operation in the tab
 
 ## The regions
 
-`gridbound.available()` lists the operations, and [`docs/OPERATIONS.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/OPERATIONS.md) describes each.
+`gridbound.available()` lists the operations, `gridbound list` does so on the command line, and [`docs/OPERATIONS.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/OPERATIONS.md) describes each.
 
 | Region | From | To | Coarse operations | Opposite direction |
 |---|---|---|---|---|
@@ -295,14 +295,29 @@ Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01
 
 ## The tools of the MCP server
 
+*The list in this form, `instead`, and numbers in every tool are in the development version, not in 0.3.0.*
+
 | Tool | What it returns |
 |---|---|
-| `list_operations` | the pairs of systems and the coarse operations that have a table, and the grid each is compared with |
+| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)) |
+| `list_operations` | the coarse operations that have a table, in three steps, below |
 | `distance_bound` | the bound for the distance between two points, in metres |
 | `direction_bound` | the bound for the direction from the first point to the second, in radians |
 | `area_bound` | the bound for the area of a polygon, in square metres |
-| `grid_order` | the grids an operation has a table against, in PROJ's ranking |
-| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); new in 0.3.0 |
+
+**The list comes in three steps,** so that an answer stays short for a language model:
+
+1. **Without a system:** the pairs of systems, as `{source: {target: number of operations}}`.
+2. **With `source_crs`, `target_crs` or both:** `{source: {target: [operations]}}`. Each operation has what a question for a bound needs: its name and code, its stated accuracy, the grid with its rank, the validated area as a box in degrees, and the median rate. `variants` stands there only where there is no full table. `same_operation_in_proj` stands there only where it is false, and `no_bound_here` says what that means.
+3. **With `detail=true` as well:** every field, as `available()` has them in Python.
+
+Where nothing fits, the answer has the reason, the targets that source does have, and the advice to ask `check_transformation`. On the command line, `gridbound list 31370 3812` or `gridbound list 31370` makes the same choice, and `--json` gives every field.
+
+**The order of the grids** is `grid_rank`: the default at a point is the first, in PROJ's ranking among the grids with a table, whose area of use holds it. PROJ itself may take another operation. In Python, `grid_order` gives the same order.
+
+**A system or an operation** can be a number or text: 31370, "31370" and "EPSG:31370" are the same.
+
+**An answer without a bound** has a `reason`. Where the operation asked for has no table, `instead` has the names and codes of those the pair does have. Where the pair has none, `instead` has the targets of that source, and points to `check_transformation`.
 
 ## Install from source, test, rebuild
 

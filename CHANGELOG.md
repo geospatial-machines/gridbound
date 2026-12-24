@@ -2,6 +2,24 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
+## Not released
+
+**For users of the MCP server, two things change:**
+
+- **`list_operations` answers in another form.** Without a system it gives the pairs of systems, as `{source: {target: number of operations}}`. With `source_crs`, `target_crs` or both it gives their operations, with what a question for a bound needs, and with `detail` every field. Before, one answer held every field of all 203 operations, 147,622 characters. The pairs now take about 3,200, and the operations of a pair, a source or a target at most 4,000.
+- **The tool `grid_order` is gone.** `list_operations` for a pair gives the same grids in the same order, as `grid_rank`. In Python `grid_order` stays.
+
+**Also new in the MCP server:**
+
+- **Every tool takes a system or an operation as a number** as well as text. Before, only `check_transformation` did.
+- **An answer without a bound says what there is `instead`,** where the operation asked for has no table (the names and codes that have one) or the pair has none (the targets that source has, and `check_transformation`). The reasons are the same as before.
+- **The instructions to the client start with `check_transformation`,** which works for any pair of horizontal systems.
+- **The server tells the client its own version.** Before, the field was empty, or held the version of the MCP package.
+
+**On the command line** `gridbound list SOURCE TARGET`, or `gridbound list SOURCE`, gives only those operations. Without arguments it is as it was.
+
+No table changed, no bound, and no result in Python.
+
 ## 0.3.1
 
 Version of 24 December 2026.

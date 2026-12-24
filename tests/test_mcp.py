@@ -1,6 +1,7 @@
-"""The MCP server. The first tests call its tool functions in this process. The last two start it as a
-process of its own and speak to it over stdio with the MCP package's own client: once as a module, and once as the
-installed command `gridbound-mcp`, with every tool called and every answer compared with the Python function."""
+"""The MCP server. The first tests call its tool functions in this process. The others start it as a process of its own and
+speak to it over stdio with the MCP package's own client: once as a module, else as the installed command `gridbound-mcp`.
+There every tool is called and every answer compared with the Python function; the answers are counted, in characters, as
+the client receives them; and four conversations are held in which each question uses only what an earlier answer said."""
 import asyncio
 import json
 import os
@@ -22,10 +23,105 @@ def test_the_tools_mirror_the_library():
     assert ms.direction_bound("31370", "3812", "15928", A, B)["unit"] == "rad"
     sq = [A, B, [105100.0, 195100.0], [105000.0, 195100.0]]
     assert ms.area_bound("31370", "3812", "15928", sq)["bound"] == gb.area_bound(31370, 3812, 15928, [tuple(v) for v in sq]).bound
-    assert len(ms.list_operations()) == len(gb.available())
-    order = ms.grid_order("26713", "32613", "1182")
-    assert [g["grid"] for g in order] == [g.name for g in gb.grid_order(26713, 32613, 1182)] and len(order) == 2
-    assert ms.grid_order("31370", "4326", "x") == []
+
+
+def listed():
+    """Every pair of systems with a table, and the operations between them as Python gives them."""
+    pairs = {}
+    for o in gb.available():
+        pairs.setdefault((o.source_crs, o.target_crs), []).append(o)
+    return pairs
+
+
+def test_the_list_without_a_system_gives_the_pairs():
+    d = ms.list_operations()
+    assert {(s, t): n for s, to in d["pairs"].items() for t, n in to.items()} == {pair: len(ops) for pair, ops in listed().items()}
+    assert "source_crs" in d["next"] and "check_transformation" in d["next"] and set(d) == {"pairs", "next"}
+    assert ms.list_operations(detail=True)["pairs"] == d["pairs"] and "detail needs a system" in ms.list_operations(detail=True)["next"]
+
+
+def test_the_list_for_systems_gives_what_a_question_needs():
+    """For every pair, every source and every target: the operations, all of them and no other, each with its fields, and short."""
+    pairs, seven = listed(), {"operation", "operation_code", "stated_accuracy_m", "grid", "grid_rank", "validated_box", "median_rate_ppm"}
+    asked = [(s, t) for s, t in pairs] + [(s, None) for s in {s for s, _ in pairs}] + [(None, t) for t in {t for _, t in pairs}]
+    assert len(pairs) == 104 and len(asked) > 250
+    for source, target in asked:
+        d = ms.list_operations(source, target)
+        assert set(d) == {"operations"} and len(json.dumps(d, indent=2)) <= 4000, (source, target)
+        got = {(s, t): ops for s, to in d["operations"].items() for t, ops in to.items()}
+        assert set(got) == {(s, t) for s, t in pairs if source in (None, s) and target in (None, t)}
+        for pair, ops in got.items():
+            want = {(o.operation, o.operation_code, o.stated_accuracy_m, o.grid.name, o.grid_rank, tuple(o.validated_box), o.median_rate_ppm): o for o in pairs[pair]}
+            assert len(ops) == len(want)
+            for e in ops:
+                o = want[tuple(tuple(e[k]) if k == "validated_box" else e[k] for k in ("operation", "operation_code", "stated_accuracy_m", "grid", "grid_rank", "validated_box", "median_rate_ppm"))]
+                assert set(e) - seven == ({"variants"} if "full" not in o.variants else set()) | (set() if o.same_operation_in_proj else {"same_operation_in_proj", "no_bound_here"})
+                assert e.get("variants", ["block"]) == ["block"] and e.get("same_operation_in_proj", False) is False
+    only_block = [e for d in (ms.list_operations(31467), ms.list_operations(None, 31467)) for to in d["operations"].values() for ops in to.values() for e in ops]
+    assert len(only_block) == 2 and all(e["variants"] == ["block"] for e in only_block)
+
+
+def test_an_operation_that_proj_defines_differently_says_what_that_means(monkeypatch):
+    from gridbound import _query
+    path = next(e["path"] for e in _query._get_index() if e["source"] == "EPSG:31370" and e["target"] == "EPSG:3812" and e["variant"] == "full")
+    monkeypatch.setitem(_query._op_state, path, "operation_differs")
+    [e] = ms.list_operations(31370, 3812)["operations"]["EPSG:31370"]["EPSG:3812"]
+    assert e["same_operation_in_proj"] is False and e["no_bound_here"] == ms.distance_bound(31370, 3812, 15928, A, B)["reason"] == _query.REASONS["operation_differs"]
+
+
+def test_detail_gives_every_field():
+    pairs = listed()
+    d = ms.list_operations("26710", "32610", detail=True)["operations"]["EPSG:26710"]["EPSG:32610"]
+    assert len(d) == len(pairs["EPSG:26710", "EPSG:32610"]) == 4
+    for e in d:
+        [o] = [o for o in pairs["EPSG:26710", "EPSG:32610"] if (o.operation_code, o.grid.sha256) == (e["operation_code"], e["grid_sha256"])]
+        assert e == dict(source_crs=o.source_crs, target_crs=o.target_crs, operation=o.operation, operation_code=o.operation_code, stated_accuracy_m=o.stated_accuracy_m,
+                         reference=o.reference, reference_code=o.reference_code, grid=o.grid.name, grid_sha256=o.grid.sha256, grid_rank=o.grid_rank,
+                         grids_for_operation=o.grids_for_operation, same_operation_in_proj=o.same_operation_in_proj, kind=o.kind, variants=list(o.variants),
+                         validated_box=list(o.validated_box), largest_position_difference_m=o.largest_position_difference_m, median_rate_ppm=o.median_rate_ppm,
+                         largest_rate_ppm=o.largest_rate_ppm, licence=o.licence, attribution=o.attribution)
+
+
+def test_systems_compare_as_in_the_bound_functions():
+    one = ms.list_operations(31370, 3812)
+    assert all(ms.list_operations(s, t) == one for s in (31370, "31370", "EPSG:31370", "epsg:31370", " 31370 ") for t in (3812, "3812", "EPSG:3812"))
+    assert ms.list_operations("esri:102114") == ms.list_operations("ESRI:102114") and "operations" in ms.list_operations("esri:102114")
+
+
+def test_nothing_found_says_what_there_is_instead():
+    d = ms.list_operations(31370, 4326)
+    assert d["reason"] == "no table for this pair of systems" and d["instead"]["targets_with_a_table"] == ["EPSG:3812"]
+    for d in (d, ms.list_operations(4326, 31370), ms.list_operations(4326), ms.list_operations(None, 4326), ms.list_operations("nonsense")):
+        assert "operations" not in d and d["reason"] and "any two horizontal systems" in d["instead"]["check_transformation"] and [] not in d["instead"].values()
+
+
+def test_the_list_gives_the_grids_in_the_order_of_grid_order():
+    """What the tool grid_order gave stands in the list: for every operation with a full table the same grids in the same order.
+    And the name and the code in the list are both taken by the functions."""
+    n = 0
+    for (s, t), ops in listed().items():
+        here = ms.list_operations(s, t)["operations"][s][t]
+        for name, code in {(o.operation, o.operation_code) for o in ops}:
+            grids = [e["grid"] for e in here if e["operation_code"] == code and "variants" not in e]
+            assert grids == [g.name for g in gb.grid_order(s, t, code)] == [g.name for g in gb.grid_order(s, t, name)], (s, t, code)
+            n += bool(grids)
+    assert n == 164                                             # the other two have a block table only
+
+
+def test_instead_stands_only_where_the_pair_or_the_operation_has_no_table():
+    names = lambda d: [o["operation"] for o in d["instead"]["operations"]]
+    sq = [A, B, [105100.0, 195100.0], [105000.0, 195100.0]]
+    for bound, points in ((ms.distance_bound, (A, B)), (ms.direction_bound, (A, B)), (ms.area_bound, (sq,))):
+        d = bound(31370, 3812, "BD72 to ETRS89", *points)
+        assert d["bound"] is None and d["reason"] == "no table for this operation between these systems" and d["instead"] == {"operations": [{"operation": "BD72 to ETRS89 (2)", "operation_code": "EPSG:15928"}]}
+        d = bound(31370, 4326, 15929, *points)
+        assert d["bound"] is None and d["reason"] == "no table for this pair of systems" and set(d["instead"]) == {"targets_with_a_table", "check_transformation"}
+        assert "instead" not in bound(31370, 3812, 15928, *points)
+    d = ms.distance_bound(26710, 32610, "x", A, B)                         # three operations, one of them with two grids
+    assert names(d) == ["NAD27 to WGS 84 (6)", "NAD27 to WGS 84 (10)", "NAD27 to WGS 84 (13)"]
+    for d in (ms.distance_bound(31370, 3812, 15928, A, [5000.0, 195000.0]), ms.distance_bound(31467, 25832, 1778, [3500000.0, 5400000.0], [3500100.0, 5400000.0]),
+              ms.distance_bound(31370, 3812, 15928, A, B, grid="another.tif")):
+        assert d["bound"] is None and d["reason"] and "instead" not in d
 
 
 def test_no_bound_is_null_with_a_reason():
@@ -106,6 +202,113 @@ def payload(result):
     return json.loads(result.content[0].text)
 
 
+def talk(go, limit=120):
+    """What go(ask, hello, tools, said) returns, held with the installed command gridbound-mcp in a process of its own. ask(tool, **arguments)
+    gives an answer as data; `said` collects the texts of the answers as the client received them. The server sees no grid files."""
+    pytest.importorskip("mcp")
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    command = Path(sys.executable).with_name("gridbound-mcp" + (".exe" if os.name == "nt" else ""))
+    if not command.exists():
+        pytest.skip("gridbound-mcp is not installed beside this Python")
+
+    async def session():
+        user_folder = {"PROJ_USER_WRITABLE_DIRECTORY": os.environ["PROJ_USER_WRITABLE_DIRECTORY"], "PROJ_NETWORK": "OFF"}
+        async with stdio_client(StdioServerParameters(command=str(command), args=[], env=user_folder)) as (read, write):
+            async with ClientSession(read, write) as client:
+                hello, said = await client.initialize(), []
+
+                async def ask(tool, **arguments):
+                    answer = await client.call_tool(tool, arguments)
+                    said.append("".join(part.text for part in answer.content))
+                    return json.loads(said[-1])
+
+                return await go(ask, hello, (await client.list_tools()).tools, said)
+
+    return asyncio.run(asyncio.wait_for(session(), limit))
+
+
+def test_what_a_client_is_sent_first():
+    """The server's own version, the tools, and how long their definitions are with the instructions."""
+    async def go(ask, hello, tools, said):
+        return hello, tools
+    hello, tools = talk(go)
+    server = getattr(hello, "serverInfo", None) or hello.server_info
+    assert (server.name, server.version) == ("gridbound", gb.__version__)
+    assert [t.name for t in tools] == ["check_transformation", "list_operations", "distance_bound", "direction_bound", "area_bound"]
+    assert hello.instructions.startswith("Start with check_transformation") and "relative to the grid, not to the ground" in hello.instructions and hello.instructions.count("must not be replaced by a guess") == 2
+
+    def plain(x):                                              # version 1 of the MCP package gives every field a title of its own
+        return {k: plain(v) for k, v in x.items() if k != "title"} if isinstance(x, dict) else [plain(v) for v in x] if isinstance(x, list) else x
+    definitions = json.dumps([plain(t.model_dump(mode="json", by_alias=True, exclude_none=True)) for t in tools])
+    assert len(definitions) + len(hello.instructions) <= 8000
+
+
+def test_the_answers_are_short_as_the_client_receives_them():
+    """The pairs in at most 6,000 characters; the longest answers for a pair, a source and a target in at most 4,000."""
+    pairs = listed()
+    size = lambda source, target: len(json.dumps(ms.list_operations(source, target)))
+    longest = [max(pairs, key=lambda p: size(*p)), (max({s for s, _ in pairs}, key=lambda s: size(s, None)), None), (None, max({t for _, t in pairs}, key=lambda t: size(None, t)))]
+
+    async def go(ask, hello, tools, said):
+        assert len((await ask("list_operations"))["pairs"]) == len({s for s, _ in pairs})
+        for source, target in longest:
+            assert await ask("list_operations", source_crs=source, target_crs=target) == ms.list_operations(source, target)
+        return [len(text) for text in said]
+    whole, *others = talk(go)
+    assert whole <= 6000 and max(others) <= 4000
+
+
+def test_every_tool_takes_numbers():
+    async def go(ask, hello, tools, said):
+        sq = [A, B, [105100.0, 195100.0], [105000.0, 195100.0]]
+        for tool, points in (("distance_bound", dict(point_a=A, point_b=B)), ("direction_bound", dict(point_a=A, point_b=B)), ("area_bound", dict(vertices=sq))):
+            number = await ask(tool, source_crs=31370, target_crs=3812, operation=15928, **points)
+            assert number["bound"] > 0 and number == await ask(tool, source_crs="31370", target_crs="EPSG:3812", operation="15928", **points)
+        assert await ask("list_operations", source_crs=31370, target_crs=3812) == await ask("list_operations", source_crs="EPSG:31370", target_crs="3812")
+        assert (await ask("check_transformation", source_crs=31370, target_crs=3812, points=[A]))["groups"][0]["status"] == "grid_missing"
+    talk(go)
+
+
+def test_conversation_with_numbers_only():
+    async def go(ask, hello, tools, said):
+        return await ask("distance_bound", source_crs=31370, target_crs=3812, operation=15928, point_a=[105000, 195000], point_b=[105100, 195000])
+    d = talk(go)
+    assert round(d["bound"], 6) == 0.001784 and d["bound"] == gb.distance_bound(31370, 3812, 15928, tuple(A), tuple(B)).bound
+
+
+def test_conversation_with_half_a_name():
+    async def go(ask, hello, tools, said):
+        first = await ask("distance_bound", source_crs=31370, target_crs=3812, operation="BD72 to ETRS89", point_a=A, point_b=B)
+        assert first["bound"] is None and first["reason"] == "no table for this operation between these systems"
+        [there_is] = first["instead"]["operations"]
+        return await ask("distance_bound", source_crs=31370, target_crs=3812, operation=there_is["operation"], point_a=A, point_b=B)
+    assert talk(go)["bound"] == gb.distance_bound(31370, 3812, 15928, tuple(A), tuple(B)).bound
+
+
+def test_conversation_that_ends_at_check():
+    async def go(ask, hello, tools, said):
+        first = await ask("distance_bound", source_crs=31370, target_crs=4326, operation="BD72 to WGS 84 (3)", point_a=A, point_b=B)
+        assert first["bound"] is None and first["reason"] == "no table for this pair of systems"
+        [tool] = [name for name in first["instead"] if name in {t.name for t in tools}]
+        assert tool == "check_transformation" and "same source_crs and target_crs" in first["instead"][tool]
+        return await ask(tool, source_crs=31370, target_crs=4326, points=[A, B])
+    d = talk(go)
+    assert [g["status"] for g in d["groups"]] == ["grid_to_related_system"] and d["groups"][0]["advice"] == "use_related_system"
+
+
+def test_conversation_from_the_list_to_a_bound():
+    async def go(ask, hello, tools, said):
+        [source] = [s for s in (await ask("list_operations"))["pairs"] if s == "EPSG:31370"]
+        [(target, [entry])] = (await ask("list_operations", source_crs=source))["operations"][source].items()
+        d = await ask("distance_bound", source_crs=source, target_crs=target, operation=entry["operation"], point_a=A, point_b=B)
+        return d, len("".join(said)), len(said)
+    d, characters, calls = talk(go)
+    assert d["bound"] == gb.distance_bound(31370, 3812, 15928, tuple(A), tuple(B)).bound and calls == 3 and characters <= 10000
+    heaviest = max(listed(), key=lambda p: len(json.dumps(ms.list_operations(*p))))                       # and with the pair that has the most operations, however the answer is written
+    assert sum(len(json.dumps(x, indent=2)) for x in (ms.list_operations(), ms.list_operations(*heaviest), d)) <= 10000
+
+
 def test_over_stdio():
     pytest.importorskip("mcp")
     from mcp import ClientSession, StdioServerParameters
@@ -124,7 +327,7 @@ def test_over_stdio():
                 return names, payload(ok), payload(none)
 
     names, ok, none = asyncio.run(asyncio.wait_for(go(), 60))
-    assert names == {"list_operations", "distance_bound", "direction_bound", "area_bound", "grid_order", "check_transformation"}
+    assert names == {"list_operations", "distance_bound", "direction_bound", "area_bound", "check_transformation"}
     assert ok["bound"] == gb.distance_bound(31370, 3812, 15928, tuple(A), tuple(B)).bound
     assert none["bound"] is None and none["reason"]
 
@@ -137,7 +340,7 @@ def as_data(r):
 
 
 def test_the_installed_command_as_a_client_uses_it(only_grids):
-    """gridbound-mcp in a process of its own: the list of tools, each of the six called once, and one question that
+    """gridbound-mcp in a process of its own: the list of tools, each of the five called once, and one question that
     has no bound. Every answer is compared, entry by entry, with what the Python function returns. The server sees no grid
     file, so neither does this process."""
     pytest.importorskip("mcp")
@@ -154,8 +357,7 @@ def test_the_installed_command_as_a_client_uses_it(only_grids):
         "distance_bound": dict(source_crs="31370", target_crs="3812", operation="BD72 to ETRS89 (2)", point_a=A, point_b=B),
         "direction_bound": dict(source_crs="EPSG:27700", target_crs="EPSG:32630", operation="1314", point_a=london[0], point_b=london[1]),
         "area_bound": dict(source_crs="21781", target_crs="25832", operation="1646", vertices=parcel),
-        "grid_order": dict(source_crs="26713", target_crs="32613", operation="1182"),
-        "list_operations": {},
+        "list_operations": dict(source_crs="26713", target_crs="32613"),
         "check_transformation": dict(source_crs=31370, target_crs="EPSG:4326", points=[[152287.0, 176569.0]]),          # a number and a text
     }
     only_grids()
@@ -172,23 +374,20 @@ def test_the_installed_command_as_a_client_uses_it(only_grids):
                 return hello, names, got, payload(await session.call_tool("distance_bound", without)), raw["check_transformation"].content[0].text
 
     hello, names, got, none, text = asyncio.run(asyncio.wait_for(go(), 120))
-    assert names == sorted(asked) and len(names) == 6
+    assert names == sorted(asked) and len(names) == 5
     assert len(text) < 4000 and json.loads(text) == got["check_transformation"]                     # what a client is sent, as text
     assert "must not be replaced by a guess" in hello.instructions
     want = {
         "distance_bound": as_data(gb.distance_bound(31370, 3812, "BD72 to ETRS89 (2)", tuple(A), tuple(B))),
         "direction_bound": as_data(gb.direction_bound(27700, 32630, 1314, *(tuple(p) for p in london))),
         "area_bound": as_data(gb.area_bound(21781, 25832, 1646, [tuple(v) for v in parcel])),
-        "grid_order": [dict(grid=g.name, grid_sha256=g.sha256) for g in gb.grid_order(26713, 32613, 1182)],
-        "list_operations": [dict(source_crs=o.source_crs, target_crs=o.target_crs, operation=o.operation, operation_code=o.operation_code, stated_accuracy_m=o.stated_accuracy_m,
-                                 reference=o.reference, reference_code=o.reference_code, grid=o.grid.name, grid_sha256=o.grid.sha256, grid_rank=o.grid_rank,
-                                 grids_for_operation=o.grids_for_operation, same_operation_in_proj=o.same_operation_in_proj, kind=o.kind, variants=list(o.variants),
-                                 validated_box=list(o.validated_box), largest_position_difference_m=o.largest_position_difference_m, median_rate_ppm=o.median_rate_ppm,
-                                 largest_rate_ppm=o.largest_rate_ppm, licence=o.licence, attribution=o.attribution) for o in gb.available()],
+        "list_operations": {"operations": {"EPSG:26713": {"EPSG:32613": [dict(operation=o.operation, operation_code=o.operation_code, stated_accuracy_m=o.stated_accuracy_m, grid=o.grid.name,
+                            grid_rank=o.grid_rank, validated_box=list(o.validated_box), median_rate_ppm=o.median_rate_ppm)
+                            for o in sorted(listed()["EPSG:26713", "EPSG:32613"], key=lambda o: (o.operation_code, o.grid_rank))]}}},
         "check_transformation": json.loads(json.dumps(gb.check(31370, 4326, (152287.0, 176569.0)).as_dict(most_points=50, longest=300))),
     }
     for name in names:
         assert got[name] == want[name], name
-    assert all(got[n]["bound"] > 0 for n in ("distance_bound", "direction_bound", "area_bound")) and len(got["grid_order"]) == 2 and len(got["list_operations"]) == 203
+    assert all(got[n]["bound"] > 0 for n in ("distance_bound", "direction_bound", "area_bound"))
     r = gb.distance_bound(26710, 32610, 1175, *(tuple(p) for p in tacoma))
     assert none == as_data(r) and none["bound"] is None and 'ask with grid="us_noaa_conus.tif"' in none["reason"]

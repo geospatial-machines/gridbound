@@ -11,100 +11,96 @@ from __future__ import annotations
 
 import json
 
+from . import _listing as listing
+from ._query import REASONS
 from .cli import _result_dict
 
 LONGEST_ANSWER = 4000      # characters per group of points in an answer of check_transformation
 
 INSTRUCTIONS = (
-    "gridbound gives upper bounds on what a coarse (gridless) datum transformation adds to a distance, a direction or an area, "
-    "compared with the national grid transformation as PROJ applies it. The bound is relative to the grid, not to the ground. "
-    "Where the grid is at hand, use the grid: it gives the exact answer. A result with bound null has a reason and must not be "
-    "replaced by a guess. Coordinates are in the source projected system, easting first. Call list_operations first to see which "
-    "pairs of systems and which operations have a table. For any two systems, check_transformation says which operation pyproj uses "
-    "at given points, whether a grid is missing or not used, and what to do. Where PROJ can reach the grid it also gives, in metres, how "
-    "far the operation in use and the one with the grid lie apart. That compares two routes; it is not an accuracy on the ground. A number "
-    "that is null has a reason and must not be replaced by a guess either."
+    "Start with check_transformation: for any two horizontal systems it says which operation pyproj uses at your points, whether a grid is "
+    "missing or not used, and what to do. Where PROJ can reach the grid it also gives, in metres, how far the operation in use and the one "
+    "with the grid lie apart: a comparison of two routes, not an accuracy on the ground. Where the grid is at hand, use the grid: it gives the "
+    "exact answer. If the grid cannot be used, call list_operations with the pair of systems, then distance_bound, direction_bound or "
+    "area_bound: an upper bound on what the coarse (gridless) operation adds to a distance, a direction or an area, compared with the national "
+    "grid transformation as PROJ applies it. The bound is relative to the grid, not to the ground. A result with bound null has a reason and "
+    "must not be replaced by a guess. A number that is null has a reason and must not be replaced by a guess either. Coordinates are in the "
+    "source system, easting or longitude first."
 )
 
 
-def list_operations() -> list[dict]:
-    """The operations that have a table: pair of projected systems, coarse operation (name and EPSG code), the grid
-    operation it is compared with, the grid file and its hash, the kind of bound, and the validated area as a
-    longitude and latitude box. Where an operation has tables against several grids, `grid_rank` 1 is the
-    default. `same_operation_in_proj` false means that PROJ, as installed with this server, defines the coarse
-    operation differently from the table: no bound is then given for it."""
-    import gridbound as gb
-    return [dict(source_crs=o.source_crs, target_crs=o.target_crs, operation=o.operation, operation_code=o.operation_code,
-                 stated_accuracy_m=o.stated_accuracy_m, reference=o.reference, reference_code=o.reference_code, grid=o.grid.name,
-                 grid_sha256=o.grid.sha256, grid_rank=o.grid_rank, grids_for_operation=o.grids_for_operation,
-                 same_operation_in_proj=o.same_operation_in_proj, kind=o.kind, variants=list(o.variants), validated_box=list(o.validated_box),
-                 largest_position_difference_m=o.largest_position_difference_m, median_rate_ppm=o.median_rate_ppm,
-                 largest_rate_ppm=o.largest_rate_ppm, licence=o.licence, attribution=o.attribution) for o in gb.available()]
+def list_operations(source_crs: str | int | None = None, target_crs: str | int | None = None, detail: bool = False) -> dict:
+    """The coarse operations that have a table. Without a system: the pairs, as {source: {target: number of
+    operations}}. With a source_crs, a target_crs or both: {source: {target: [operations]}}, with what a question for a
+    bound needs. `operation` or `operation_code` names it there. `grid_rank` is PROJ's ranking among the grids with a
+    table: the default at a point is the first whose area of use holds it; PROJ itself may take another operation.
+    `validated_box` is west, south, east, north in degrees; `median_rate_ppm` is mm per km. `variants` stands only where
+    there is no full table: ask with that `table`. `same_operation_in_proj` stands only where it is false: no bound here,
+    and `no_bound_here` says why. `detail` gives every field, also the grid operation compared with, hash, kind and licence."""
+    if source_crs is None and target_crs is None:
+        return dict(pairs={s: {t: len(ops) for t, ops in to.items()} for s, to in listing.by_pair(listing.chosen(), bool).items()},
+                    next=("detail needs a system. " if detail else "") + "Call list_operations again with source_crs, target_crs or both for the "
+                    "operations. check_transformation needs no table and works for any other pair too.")
+    ops = listing.chosen(source_crs, target_crs)
+    if not ops:
+        return listing.nothing_found(source_crs, target_crs)
+    return dict(operations=listing.by_pair(ops, listing.every_field if detail else listing.for_a_question))
 
 
-def distance_bound(source_crs: str, target_crs: str, operation: str, point_a: list[float], point_b: list[float],
+def distance_bound(source_crs: str | int, target_crs: str | int, operation: str | int, point_a: list[float], point_b: list[float],
                    table: str = "full", grid: str | None = None, grid_sha256: str | None = None) -> dict:
     """An upper bound, in metres, on the error of the distance between two points if the coarse `operation` is
     used between the two systems in place of the national grid. Points are [easting, northing] in the source
-    system. `operation` is the operation's name or EPSG code. `bound` is null, with a `reason`, where the table
-    supports no bound. `grid` names the reference grid (file name or sha256) where the operation has tables
-    against more than one; without it the default grid is used, and `relative_to` and `grid_choice` in the
-    answer say which grid that was and why."""
+    system. `operation` is a name or an EPSG code from list_operations. `bound` is null, with a `reason`, where the
+    table supports none; where the pair or the operation has no table, `instead` names what has one. `grid` names the
+    reference grid (file name or sha256) where there are several; without it the default is used, and `relative_to`
+    and `grid_choice` say which that was and why."""
     import gridbound as gb
-    return _result_dict(gb.distance_bound(_crs(source_crs), _crs(target_crs), _crs(operation), tuple(point_a), tuple(point_b),
+    return _answer(source_crs, target_crs, gb.distance_bound(_crs(source_crs), _crs(target_crs), _crs(operation), tuple(point_a), tuple(point_b),
                                           table=table, grid=grid, grid_sha256=grid_sha256))
 
 
-def direction_bound(source_crs: str, target_crs: str, operation: str, point_a: list[float], point_b: list[float],
+def direction_bound(source_crs: str | int, target_crs: str | int, operation: str | int, point_a: list[float], point_b: list[float],
                     table: str = "full", grid: str | None = None, grid_sha256: str | None = None) -> dict:
     """An upper bound, in radians, on the error of the direction from point_a to point_b: the angle between the
     line as the coarse operation gives it and as the grid operation gives it."""
     import gridbound as gb
-    return _result_dict(gb.direction_bound(_crs(source_crs), _crs(target_crs), _crs(operation), tuple(point_a), tuple(point_b),
+    return _answer(source_crs, target_crs, gb.direction_bound(_crs(source_crs), _crs(target_crs), _crs(operation), tuple(point_a), tuple(point_b),
                                            table=table, grid=grid, grid_sha256=grid_sha256))
 
 
-def area_bound(source_crs: str, target_crs: str, operation: str, vertices: list[list[float]],
+def area_bound(source_crs: str | int, target_crs: str | int, operation: str | int, vertices: list[list[float]],
                table: str = "full", grid: str | None = None, grid_sha256: str | None = None) -> dict:
     """An upper bound, in square metres, on the error of the area of a polygon. `vertices` are its corners in
     order, each [easting, northing] in the source system; the polygon is closed from the last to the first."""
     import gridbound as gb
-    return _result_dict(gb.area_bound(_crs(source_crs), _crs(target_crs), _crs(operation), [tuple(v) for v in vertices],
+    return _answer(source_crs, target_crs, gb.area_bound(_crs(source_crs), _crs(target_crs), _crs(operation), [tuple(v) for v in vertices],
                                       table=table, grid=grid, grid_sha256=grid_sha256))
-
-
-def grid_order(source_crs: str, target_crs: str, operation: str, table: str = "full") -> list[dict]:
-    """The grid files a coarse operation has a table against, in PROJ's ranking: the transformation with the
-    smaller stated accuracy first, then the smaller area. The default at a point is the first of them whose area
-    of use holds the point; PROJ itself may take another operation, depending on the grids installed. An empty
-    list where the operation has no table between the two systems."""
-    import gridbound as gb
-    return [dict(grid=g.name, grid_sha256=g.sha256) for g in gb.grid_order(_crs(source_crs), _crs(target_crs), _crs(operation), table=table)]
 
 
 def check_transformation(source_crs: str | int, target_crs: str | int, points: list[list[float]], tolerance: float | None = None) -> dict:
     """Which operation pyproj uses from one system to the other at these points, whether a grid is missing or not
-    used, what to do about it, and how many metres lie between that operation and the one with the grid. It
-    describes what `pyproj.Transformer.from_crs(source, target, always_xy=True)` does with its default settings, in
-    the environment of this server; QGIS, GDAL, or other options may choose otherwise. It works for any two
-    horizontal systems and reads no table.
+    used, what to do, and how many metres lie between that operation and the one with the grid. It describes
+    `pyproj.Transformer.from_crs(source, target, always_xy=True)` with its default settings, in the environment of
+    this server; QGIS, GDAL, or other options may choose otherwise. It works for any two horizontal systems and reads
+    no table.
 
-    A system is given as text or as a number: "EPSG:31370", "31370" or 31370. `points` are [x, y] in the source
-    system, easting or longitude first. The points of a group have the same operation and the same diagnosis:
-    `status`, the flags `ballpark`, `outside_area` and `no_grid_value` (the grid file in use has no value there), the
-    `operation` in use, the `alternative` the status points at with its grid files, an `advice` code, and a `message`
-    that says it in words. `way` is Python that gives another operation; it was run at these points. A stated accuracy
-    is EPSG's figure for an operation, not something measured at the points.
+    A system is text or a number: "EPSG:31370", "31370" or 31370. `points` are [x, y] in the source system, easting
+    or longitude first. The points of a group have the same operation and the same diagnosis: `status`, the flags
+    `ballpark`, `outside_area` and `no_grid_value` (the grid file in use has no value there), the `operation` in use, the
+    `alternative` the status points at, an `advice` code, and a `message` that says it in words. `way` is Python that
+    gives another operation; it was run at these points. A stated accuracy is EPSG's figure for an operation, not
+    something measured at the points.
 
-    In metres, one entry per point: `position_difference_m`, how far apart the two routes put it. One entry less:
-    `distance_difference_m`, the distance from a point to the next by the operation in use, minus the same by the
-    other route. What a number is relative to stands on its group. null means no number, and `position_reason` or
-    `distance_reason` says why, at the same place in the list. With a `tolerance` in metres each gets a verdict:
-    "within", "beyond" or "not shown". They compare two routes, and say nothing about the ground.
+    In metres: `position_difference_m`, per point, how far apart the two routes put it; `distance_difference_m`, from
+    each point to the next, the distance by the operation in use minus that by the other route. The group says what a
+    number is relative to. null means no number, and `position_reason` or `distance_reason` says why, at the same place in
+    the list. With a `tolerance` in metres each gets a verdict: "within", "beyond" or "not shown". They compare two
+    routes, and say nothing about the ground.
 
-    A long answer is shortened: scopes and names of areas are cut; "as alternative" or "as at 0" refers to what
-    stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; and lists are
-    cut to their first entries, while `points_given` and `points_in_group` say how many there are."""
+    A long answer is shortened: scopes and names of areas are cut; "as alternative" or "as at 0" refers to what stands
+    there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to their
+    first entries, while `points_given` and `points_in_group` say how many there are."""
     from ._check import check
     r = check(_crs(source_crs), _crs(target_crs), points, tolerance)
     for most, longest in ((m, n) for m in (50, 20, 10, 5, 2, 1, 0) for n in (300, 150, 75, 40, 25)):      # the texts give way first, then the lists
@@ -133,16 +129,27 @@ def _said_once(d: dict) -> None:
                     del entry[field]
 
 
+def _answer(source_crs, target_crs, r) -> dict:
+    """The result as plain data, and `instead` where the pair or the operation asked for has no table: what does."""
+    d = _result_dict(r)
+    if r.reason == REASONS["no_pair"]:
+        d["instead"] = listing.instead_of_a_pair(source_crs)
+    elif r.reason == REASONS["no_operation"]:
+        d["instead"] = listing.instead_of_an_operation(source_crs, target_crs)
+    return d
+
+
 def _crs(s):
     s = str(s).strip()
     return int(s) if s.isdigit() else s
 
 
-TOOLS = (list_operations, distance_bound, direction_bound, area_bound, grid_order, check_transformation)
+TOOLS = (check_transformation, list_operations, distance_bound, direction_bound, area_bound)
 
 
 def build_server():
-    """The server with its six tools. Works with version 1 of the MCP package (FastMCP) and version 2 (MCPServer)."""
+    """The server with its five tools. Works with version 1 of the MCP package (FastMCP) and version 2 (MCPServer)."""
+    from . import __version__
     try:
         try:
             from mcp.server.mcpserver import MCPServer as Server
@@ -150,7 +157,12 @@ def build_server():
             from mcp.server.fastmcp import FastMCP as Server
     except ImportError as e:                               # the extra is not installed
         raise SystemExit('gridbound-mcp needs the MCP package: pip install "gridbound[mcp]"') from e
-    server = Server("gridbound", instructions=INSTRUCTIONS)
+    try:
+        server = Server("gridbound", version=__version__, instructions=INSTRUCTIONS)
+    except TypeError:                                      # version 1 has no such argument, and tells a client its own version
+        server = Server("gridbound", instructions=INSTRUCTIONS)
+        if hasattr(server, "_mcp_server"):
+            server._mcp_server.version = __version__
     for fn in TOOLS:
         server.tool()(fn)
     return server
