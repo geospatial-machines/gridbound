@@ -16,7 +16,7 @@ from ._check import CheckGroup, CheckOperation, CheckResult, GridFile, GridRead,
 from ._query import (GridRef, OperationInfo, Result, Results, area_bound, area_bounds, available, direction_bound,
                      direction_bounds, distance_bound, distance_bounds, grid_order, use_tables)
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 __all__ = ["distance_bound", "distance_bounds", "direction_bound", "direction_bounds", "area_bound", "area_bounds", "available",
            "grid_order", "use_tables", "check", "Result", "Results", "GridRef", "OperationInfo", "CheckResult", "CheckGroup", "CheckOperation",
            "GridFile", "GridRead", "RelativeTo", "__version__"]

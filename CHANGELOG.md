@@ -2,6 +2,14 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
+## 0.3.1
+
+Version of DATE TO BE FILLED IN ON THE DAY.
+
+**One repair, in `check`.** With 0.3.0 `check` could end the whole Python process, and the MCP server with it. It happened where a latitude lies beyond 90 degrees, as with longitude and latitude swapped or metres given for degrees, and PROJ uses a ballpark operation there. An example is `check(4267, 4269, (40, -100))`, a place in the USA with its two coordinates swapped. `check` asked PROJ with a box whose north lay below its south. The box now ends at the pole, and `check` gives its answer.
+
+0.3.0 is the only version with this: `check` was new in it. No table changed, no bound, and no other answer.
+
 ## 0.3.0
 
 Version of 23 December 2026.

@@ -526,8 +526,11 @@ def _spread(xy, most) -> np.ndarray:
 
 
 def _box(lon, lat) -> tuple:
-    """A small box around the points: west, south, east, north, in degrees with three decimals."""
+    """A small box around the points: west, south, east, north, in degrees with three decimals. A latitude beyond 90 degrees, as
+    where longitude and latitude are swapped, counts as the pole: with a box whose north lies below its south, PROJ's list of
+    systems (proj_get_crs_info_list_from_database, up to 9.8.1 at least) can end the process."""
     down, up = lambda v: math.floor(v * 1000 + 1e-6) / 1000, lambda v: math.ceil(v * 1000 - 1e-6) / 1000
+    lat = np.clip(lat, -90.0, 90.0)
     return (max(-180.0, down(np.min(lon) - NEAR)), max(-90.0, down(np.min(lat) - NEAR)), min(180.0, up(np.max(lon) + NEAR)), min(90.0, up(np.max(lat) + NEAR)))
 
 

@@ -1117,6 +1117,37 @@ def test_the_area_of_use_is_said_to_be_whose_it_is(only_grids):
         assert "The area of use of AGD66 to GDA2020 (1) (Australia - Australian Capital Territory) does not hold this point." in g.message and " Its area" not in g.message
 
 
+def test_a_latitude_beyond_the_pole(only_grids, monkeypatch):
+    """Longitude and latitude swapped, for a place in the USA. The box check asks PROJ with has to keep its north above its south:
+    with another one PROJ's list of systems can end the whole process."""
+    import pyproj.database
+    from gridbound._check import _box
+    boxes, real = [], pyproj.database.query_crs_info
+
+    def spy(*a, area_of_interest, **k):
+        boxes.append((area_of_interest.west_lon_degree, area_of_interest.south_lat_degree, area_of_interest.east_lon_degree, area_of_interest.north_lat_degree))
+        assert boxes[-1][0] <= boxes[-1][2] and boxes[-1][1] <= boxes[-1][3], boxes[-1]
+        return real(*a, area_of_interest=area_of_interest, **k)
+
+    monkeypatch.setattr(pyproj.database, "query_crs_info", spy)
+    only_grids()
+    for x, y in ((40.0, -100.0), (-37.8, 145.0), (40.0, -90.0005), (40.0, 1e6)):
+        r = check(4267, 4269, (x, y))
+        assert r.status != "undetermined" and r.groups[0].ballpark and r.groups[0].advice == "avoid_ballpark", (x, y)
+    assert len(boxes) == 4
+    for lat in ([-100.0], [100.0, 120.0], [-100.0, 40.0], [-1e9, 1e9], [90.0], [-90.0], [89.9999]):
+        west, south, east, north = _box([40.0] * len(lat), lat)
+        assert west < east and -90 <= south < north <= 90, lat
+
+
+def test_a_latitude_beyond_the_pole_does_not_end_the_process():
+    """Asked in a process of its own, for what counts here is how that process ends: the swapped point, one among good points,
+    and a latitude just beyond the pole."""
+    for points in ("(40, -100)", "[(-100, 40), (40, -100), (-90, 35)]", "(-100, 91)"):
+        r = subprocess.run([sys.executable, "-c", f"from gridbound import check\nprint(check(4267, 4269, {points}).status)"], capture_output=True, text=True)
+        assert r.returncode == 0 and r.stdout.strip(), (points, r.returncode, r.stderr[-300:])
+
+
 FORBIDDEN = re.compile(r"\b(error|errors|wrong|wrongly|bug|bugs|fault|faults|faulty|fails|failed|failure|ignores|ignored|overlooks|overlooked|skips|skipped|"
                        r"silently|shortcoming|shortcomings)\b", re.I)
 
@@ -1137,7 +1168,8 @@ def test_the_words_about_proj_pyproj_and_epsg(only_grids):
     read.update({"check": check.__doc__, "module": _check.__doc__, "mcp": mcp_server.check_transformation.__doc__, "instructions": mcp_server.INSTRUCTIONS})
     read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile, _check.GridRead, _check.RelativeTo)})
     read["USE.md"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
-    read["CHANGELOG.md"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), "## 0.3.0")
+    for heading in ("## 0.3.1", "## 0.3.0"):
+        read[f"CHANGELOG.md, {heading}"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), heading)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     read["README.md"] = readme[:readme.index("distance_bound")]
     only_grids()
