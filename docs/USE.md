@@ -35,7 +35,7 @@ The first status that fits counts. *Better* means a smaller stated accuracy; an 
 | `grid_alternative` | an operation with a grid exists between the two systems, not better than the one in use | `choose_by_scope`: both scopes and stated accuracies, no recommendation |
 | `grid_to_related_system` | no operation with a grid is registered between the two systems here, but one is to a closely related system | `use_related_system` |
 | `no_grid_known` | none of these | `none` |
-| `undetermined` | pyproj does not settle it; the message gives the reason | `none` |
+| `undetermined` | pyproj does not settle it; the message gives the reason | `check_points` where the points are the reason, `none` where the systems or PROJ are |
 
 Three flags stand beside the status. `ballpark`: PROJ treats the two datums as one, which can be 200 m off; the advice is then `avoid_ballpark`, before any other. `outside_area`: the area of use of the operation does not hold the points; where nothing else fits them either, the advice is `check_points`. `no_grid_value`: the grid file of the operation in use has no value at the points, or no whole one; the advice is then `check_points`.
 
@@ -43,7 +43,7 @@ Three flags stand beside the status. `ballpark`: PROJ treats the two datums as o
 
 **WGS 84 and ETRS89 are two systems.** Many national grids lead to ETRS89, and PROJ applies the operation that EPSG registers for the pair it is asked for. So from Belgian Lambert 72 to EPSG:4326 it uses BD72 to WGS 84 (3), and to EPSG:4258 the national grid. The list of related systems has this one entry: EPSG:4326, and every projected system based on it, such as Web Mercator and the UTM zones on WGS 84, are related to EPSG:4258, on the ground of EPSG's own operation 1149, which states that the two coincide to within 1 m.
 
-**Swapped coordinates.** Longitude and latitude in the other order, or metres given for degrees, mostly put a point outside an area of use. Outside that of the operation the advice is `check_points`. Where PROJ uses a ballpark operation and there is no other way, or gives no coordinates at all, the message says when the point lies outside the area of use of the source system itself (new in 0.4.0). A swap that stays inside the area is not noticed: (195000, 105000) in Lambert 72 is still in Belgium.
+**Swapped coordinates.** Longitude and latitude in the other order, or metres given for degrees, mostly put a point outside an area of use. Outside that of the operation the advice is `check_points`. New in 0.4.0: where PROJ uses a ballpark operation and there is no other way, or gives no coordinates at all, the message says when the point lies outside the area of use of the source system itself. Without coordinates the advice is then `check_points` too. It is the same where a coordinate is not finite, and where the longitude and latitude of a point cannot be worked out, as with UTM in millimetres: `check(32631, 4326, (500000000, 5600000000))`. A swap that stays inside the area is not noticed: (195000, 105000) in Lambert 72 is still in Belgium.
 
 **An area of use is a box.** That is how PROJ knows it, so near a border it holds places of the neighbour too. The message names the area ("for Germany - Hessen"): look whether it is yours. A file can also have a gap inside its box. Where the file is installed, `check` notices.
 

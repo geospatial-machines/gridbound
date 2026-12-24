@@ -599,7 +599,7 @@ def test_no_points_and_points_that_are_none(only_grids):
     good, nan = at(31370, 4.4, 50.9), float("nan")
     r = check(31370, 3812, [good, (nan, 176568.0), (152287.0, float("inf"))])
     assert r.status == "mixed" and [(g.points, g.status) for g in r.groups] == [((0,), "grid_missing"), ((1, 2), "undetermined")]
-    assert r.groups[1].message == "A coordinate is not finite." and r.groups[1].operation is None
+    assert (r.groups[1].message, r.groups[1].advice, r.groups[1].operation) == ("A coordinate is not finite.", "check_points", None)
     r = check(31370, 3812, [(nan, nan)])
     assert r.status == "undetermined" and "not finite" in r.reason
     for wrong in ((1.0, 2.0, 3.0), [(1.0, 2.0, 3.0)], [1.0], [[[1.0, 2.0]]]):
@@ -692,8 +692,9 @@ def test_a_new_file_is_seen_after_a_new_start(only_grids):
 
 
 # ------------------------------------------------------------------------------------------ PROJ's network switched on
-def elsewhere(tmp_path, endpoint, grids=(), **more):
-    """check in a process of its own, with PROJ's network on and its server at an address on this machine."""
+def elsewhere(tmp_path, endpoint, grids=(), pairs=((31370, 3812, 4.4, 50.9), (31370, 4326, 4.4, 50.9)), **more):
+    """check in a process of its own, with PROJ's network on and its server at an address on this machine. Of the two pairs asked if no
+    others are given, the second has a number, where the grid can be read."""
     path = proj_path(tmp_path / "proj", grids)
     code = ("import json, sys, pyproj; from pyproj import Transformer, CRS; pyproj.datadir.set_data_dir(sys.argv[1]); from gridbound import check\n"
             "out = {}\n"
@@ -701,7 +702,6 @@ def elsewhere(tmp_path, endpoint, grids=(), **more):
             "    r = check(a, b, Transformer.from_crs(CRS(a).geodetic_crs, a, always_xy=True).transform(lon, lat))\n"
             "    out[f'{a} {b}'] = r.as_dict()\n"
             "print(json.dumps(out))")
-    pairs = [(31370, 3812, 4.4, 50.9), (31370, 4326, 4.4, 50.9)]             # the second with a number, where the grid can be read
     env = {**os.environ, "PROJ_NETWORK_ENDPOINT": endpoint, "PROJ_USER_WRITABLE_DIRECTORY": str(tmp_path / "user"), "PYTHONPATH": str(ROOT / "src"), **more}
     (tmp_path / "user").mkdir()
     done = subprocess.run([sys.executable, "-c", code, path, json.dumps(pairs)], capture_output=True, text=True, timeout=120, env=env)
@@ -768,6 +768,18 @@ def test_only_the_best_operation(tmp_path):
         assert r["status"] == "grid_missing"
     else:
         assert r["status"] == "undetermined" and "only_best" in r["reason"] and BE in r["reason"]
+
+
+@pytest.mark.parametrize("words, more", [("its network is on, and it got no answer", {"PROJ_NETWORK": "ON"}), ("(only_best)", {"PROJ_NETWORK": "OFF", "PROJ_ONLY_BEST_DEFAULT": "ON"})],
+                         ids=["the network", "only_best"])
+def test_a_setting_is_the_reason_or_the_point_is(words, more, tmp_path):
+    """In Brussels PROJ gives no coordinates because of the setting, and the advice is none. Outside the area of use of the source system
+    it gives no coordinates with any setting, and the advice is to look at the point."""
+    out = elsewhere(tmp_path, "http://127.0.0.1:9", pairs=[(31370, 3812, 4.4, 50.9), (4267, 3857, 40, -100)], **more)
+    inside, outside = (out[k]["groups"][0] for k in ("31370 3812", "4267 3857"))
+    if not (BEFORE_9_8 and "PROJ_ONLY_BEST_DEFAULT" in more):              # not acted on, see above
+        assert (inside["status"], inside["advice"]) == ("undetermined", "none") and words in inside["message"] and LOOK not in inside["message"]
+    assert (outside["status"], outside["advice"]) == ("undetermined", "check_points") and words not in outside["message"] and outside["message"].endswith(LOOK)
 
 
 # ------------------------------------------------------------------------------------------------------ the metres
@@ -1165,6 +1177,7 @@ def test_a_point_outside_the_area_of_the_source_system(only_grids):
             (4267, 4269, (100.25, 0.00002), OFFSET.format("NAD27", "NAD83"), america, "longitude 100\\.25, latitude 0")):
         [g] = check(a, b, p).groups
         assert g.message.startswith(before) and re.fullmatch(rf" This point lies outside the area of use of {system}: it is at {where}\. {re.escape(LOOK)}", g.message[len(before):]), (a, b, p, g.message)
+        assert g.advice == ("avoid_ballpark" if g.ballpark else "check_points")
     [g] = check(4313, 4258, (50.85, 4.35)).groups              # here the operation's own area says it already, and says it once
     assert g.advice == "check_points" and g.message.count(LOOK) == 1 and "BD72 (" not in g.message
 
@@ -1185,24 +1198,60 @@ def test_only_the_points_outside_that_area_are_meant(only_grids):
     assert behind.message.startswith("PROJ gives no coordinates at these points. 1 of these 2 points lies outside the area of use of WGS 84 (World): it is at longitude 40, latitude -100. ")
 
 
-def test_nothing_but_the_message_changes_for_such_a_point(only_grids, monkeypatch):
-    """Status, advice, flags, reasons, numbers and verdicts are as they would be without that sentence, with a tolerance too."""
+GLOBE = "+proj=ortho +lat_0=50 +lon_0=4 +type=crs"           # the globe seen from above Belgium: the far side is not on it. No area of use
+SITE = 'LOCAL_CS["a site",UNIT["metre",1]]'                 # no geographic system under it
+
+
+@pytest.mark.parametrize("a, b, points, message", [
+    (4326, 3857, (40, -100), "PROJ gives no coordinates at this point. This point lies outside the area of use of WGS 84 (World): it is at longitude 40, latitude -100. " + LOOK),
+    (4326, GLOBE, [(-170, -40), (40, -100)], "PROJ gives no coordinates at these points. 1 of these 2 points lies outside the area of use of WGS 84 (World): it is at longitude 40, latitude -100. " + LOOK),
+    (32631, 4326, (500000000, 5600000000), "The longitude and latitude of this point cannot be worked out. " + LOOK),
+    (GLOBE, 4326, [(1e7, 1e7), (-1e7, 1e7)], "The longitude and latitude of these points cannot be worked out. " + LOOK),
+    (31370, 3812, (math.nan, 1), "A coordinate is not finite."), (31370, 3812, [(1, math.inf), (1, -math.inf)], "A coordinate is not finite.")],
+    ids=["outside the area", "one of two outside it", "UTM in millimetres", "beside the globe", "not a number", "infinite"])
+def test_the_points_are_the_reason(a, b, points, message, only_grids):
+    """Where there is no answer because of the points, the advice is to look at them. The field `reason` has the first sentence only."""
+    only_grids()
+    r = check(a, b, points)
+    assert (r.status, [g.advice for g in r.groups], r.groups[0].message) == ("undetermined", ["check_points"], message)
+    assert r.reason + "." == message[:len(r.reason) + 1] == r.position_reason[0] and "undetermined; advice: check_points\n" in str(r)
+
+
+@pytest.mark.parametrize("a, b, reason", [(4326, GLOBE, "PROJ gives no coordinates at this point"), (SITE, SITE, "The longitude and latitude of these points cannot be worked out")],
+                         ids=["the far side of the globe", "no geographic system under it"])
+def test_the_points_are_not_the_reason(a, b, reason, only_grids):
+    """Where the systems or PROJ are, the advice is none. The other such cases are in test_what_cannot_be_settled_is_said, and with the settings of PROJ."""
+    only_grids()
+    r = check(a, b, (-170, -40))
+    if BEFORE_9_8 and a == SITE:
+        reason = "pyproj makes no Transformer between these two systems"
+    assert (r.status, r.reason, r.groups[0].advice, r.groups[0].message) == ("undetermined", reason, "none", reason + ".") and "advice" not in str(r)
+
+
+def test_only_the_message_and_the_advice_change_for_such_a_point(only_grids, monkeypatch):
+    """Status, flags, reasons, numbers and verdicts are as they would be without that sentence, with a tolerance too. The advice as well,
+    except in a group that has no answer: there it was none."""
     questions = [(4267, 4269, (40, -100)), (4326, 3857, (40, -100)), (4326, 3857, [(4, 50), (40, -100), (0, 91)]), (4267, 4269, [(-100, 40), (40, -100), (-90, 35), (41, -100)]),
-                 (4807, 4269, [(0.5, 54.0), (54.0, 0.5)]), (4267, 4269, [(math.nan, 1), (40, -100)])]
+                 (4807, 4269, [(0.5, 54.0), (54.0, 0.5)]), (4267, 4269, [(math.nan, 1), (40, -100)]), (32631, 4326, [(500000, 5600000), (500000000, 5600000000)])]
     only_grids()
     with_it = [check(a, b, p, tolerance).as_dict() for a, b, p in questions for tolerance in (None, 1)]
     monkeypatch.setattr(_check, "_with_the_place", lambda asker, g, idx: g)
     without = [check(a, b, p, tolerance).as_dict() for a, b, p in questions for tolerance in (None, 1)]
     for x, y in zip(with_it, without):
-        said = [(g.pop("message"), h.pop("message")) for g, h in zip(x["groups"], y["groups"])]
-        assert x == y and any(LOOK in m for m, _ in said) and all(m == n or (m.startswith(n + " ") and m.endswith(LOOK)) for m, n in said)
+        changed = [(g, h) for g, h in zip(x["groups"], y["groups"]) if g["message"] != h["message"]]
+        for g, h in changed:
+            m, n = g.pop("message"), h.pop("message")
+            assert m.startswith(n + " ") and m.endswith(LOOK)
+            assert (g.pop("advice"), h.pop("advice")) == (("check_points", "none") if g["status"] == "undetermined" else ("avoid_ballpark", "avoid_ballpark"))
+        assert changed and x == y
     assert with_it[2]["reason"] == "PROJ gives no coordinates at this point" and with_it[2]["position_reason"] == ["PROJ gives no coordinates at this point."]
 
 
 def test_the_command_line_says_it_too(only_grids, capsys):
     only_grids()
     code, out = run(capsys, 4326, 3857, 40, -100)
-    assert code == 1 and "This point lies outside the area of use of WGS 84 (World): it is at longitude 40, latitude -100." in out and LOOK in out
+    assert code == 1 and out.startswith("undetermined; advice: check_points\n")
+    assert "This point lies outside the area of use of WGS 84 (World): it is at longitude 40, latitude -100." in out and LOOK in out
 
 
 def test_the_document_says_what_is_not_noticed(only_grids):
@@ -1210,6 +1259,7 @@ def test_the_document_says_what_is_not_noticed(only_grids):
     only_grids()
     use = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
     assert "A swap that stays inside the area is not noticed: (195000, 105000) in Lambert 72 is still in Belgium." in use
+    assert "| `check_points` where the points are the reason, `none` where the systems or PROJ are |" in use and "`check(32631, 4326, (500000000, 5600000000))`" in use
     assert LOOK not in check(31370, 4326, (195000, 105000)).groups[0].message and LOOK in check(31370, 4326, (4.35, 50.85)).groups[0].message
 
 

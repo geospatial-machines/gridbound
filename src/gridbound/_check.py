@@ -244,8 +244,9 @@ class CheckGroup:
     (False where PROJ gives no area); its grid file has no value at the points, or no whole one, although they lie in
     the box PROJ has for it. `operation` is the one in use, `alternative` the one the status points at, None if there
     is none; with `no_grid_value` it is one that does without that grid. `advice` is a code, `message` says it in
-    words. Where the advice is a way to another operation, `way` is that way as Python, one Transformer or two to
-    apply in turn, and `way_gives` the operation it gave when check ran it at these points.
+    words. Where the status is "undetermined", the advice is "check_points" if the points themselves are the reason, and
+    "none" if the systems or PROJ are. Where the advice is a way to another operation, `way` is that way as Python, one
+    Transformer or two to apply in turn, and `way_gives` the operation it gave when check ran it at these points.
 
     Behind the numbers in metres of these points: `kind`, "computed with the grid" or "computed without a grid", None
     where there are none; `relative_to`, the route the operation in use was compared with; `allowance_m`, what rounding
@@ -1026,15 +1027,19 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
 
 
 def _with_the_place(asker, g, idx):
-    """The group, and in its message a word on those of its points that lie outside the area of use of the source system itself. Most
-    often their order, their unit or the system is then another than was said. It is added where the operation in use is a ballpark
-    one and check found no other way, and where PROJ gives no coordinates. Nothing but the message changes. `idx` are the group's
-    points by their place among the asker's, None where they have none."""
-    T, area = TEXTS, None if idx is None else asker.source.area_of_use
-    if area is None or not (g.status == UNDETERMINED or (g.ballpark and g.way is None)):
+    """The group, and in its message a word on its points where they have no longitude and latitude, or lie outside the area of use of
+    the source system itself. Most often their order, their unit or the system is then another than was said. It is added where the
+    operation in use is a ballpark one and check found no other way, and where PROJ gives no coordinates. An undetermined group has its
+    reason in its points then, and gets the advice "check_points". Nothing else changes. `idx` are the group's points by their place
+    among the asker's, None where they have none."""
+    T = TEXTS
+    if idx is None or not (g.status == UNDETERMINED or (g.ballpark and g.way is None)):
         return g
-    lon, lat = asker.lon[idx], asker.lat[idx]
-    out = idx[np.isfinite(lon) & np.isfinite(lat) & ~_in_box((area.west, area.south, area.east, area.north), lon, lat)]
+    advice = "check_points" if g.status == UNDETERMINED else g.advice
+    lon, lat, area = asker.lon[idx], asker.lat[idx], asker.source.area_of_use
+    if not (np.isfinite(lon) & np.isfinite(lat)).all():      # a group of such points only: the others are in groups of their own
+        return replace(g, advice=advice, message=" ".join((g.message, T["outside_look"])))
+    out = idx[:0] if area is None else idx[~_in_box((area.west, area.south, area.east, area.north), lon, lat)]
     if len(out) == 0:
         return g
     which = _these(out) if len(out) == len(idx) else T["some_points"].format(k=len(out), n=len(idx))
@@ -1042,7 +1047,7 @@ def _with_the_place(asker, g, idx):
     first = ("the first is at " if len(out) > 1 else "it is at ") + f"longitude {number(asker.lon_as_given[out[0]])}, latitude {number(asker.lat[out[0]])}"
     said = T["outside_source"].format(which=which[0].upper() + which[1:] + (" lie" if len(out) > 1 else " lies"), system=asker.source.name,
                                       area=f" ({_area_named(area.name)})" if area.name else "", first=first)
-    return replace(g, message=" ".join((g.message, said, T["outside_look"])))
+    return replace(g, advice=advice, message=" ".join((g.message, said, T["outside_look"])))
 
 
 def _missing_too(op: _Op, more="") -> str:
@@ -1119,9 +1124,9 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
     facts = dict(source_crs=_label(source_crs), target_crs=_label(target_crs), proj_version=pyproj.proj_version_str, pyproj_version=pyproj.__version__,
                  epsg_version=str(get_database_metadata("EPSG.VERSION")), network_on=bool(is_network_enabled()), points_given=len(xy))
 
-    def unsettled(idx, reason):
+    def unsettled(idx, reason, advice="none"):
         text = reason if reason.startswith("pyproj") else reason[0].upper() + reason[1:]
-        return CheckGroup(tuple(int(i) for i in idx), UNDETERMINED, False, False, False, None, None, "none", text + ".")
+        return CheckGroup(tuple(int(i) for i in idx), UNDETERMINED, False, False, False, None, None, advice, text + ".")
 
     def nothing(reason):                                     # no point has an answer
         groups = [(unsettled(range(len(xy)), reason), None, None)] if len(xy) else []
@@ -1152,7 +1157,7 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
         return nothing(TEXTS["no_transformer"].format(why=_projs_words(e)))
 
     finite = np.isfinite(xy).all(axis=1)
-    found, asker = [] if finite.all() else [(unsettled(np.nonzero(~finite)[0], TEXTS["not_finite"]), None, None)], None
+    found, asker = [] if finite.all() else [(unsettled(np.nonzero(~finite)[0], TEXTS["not_finite"], "check_points"), None, None)], None
     asked = np.nonzero(finite)[0]
     asked = asked[_spread(xy[asked], MOST_POINTS)] if len(asked) else asked
     if len(asked):
