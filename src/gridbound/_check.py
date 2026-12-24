@@ -132,6 +132,7 @@ TEXTS = {
     "why_network": ": its network is on, and it got no answer from the server that holds the grids",
     "why_only_best": ": with the settings here (only_best) it takes only the best operation it knows, and that one needs {files}, not installed here",
     "no_place": "the longitude and latitude of {points} cannot be worked out",
+    "no_way_back": "PROJ has no way back from the coordinates of {system} to longitude and latitude",
     "not_described": "pyproj does not describe the operation it used at {points}",
     "sample": "{asked:,} of the {given:,} points were asked, spread over the area; the result says nothing about the others, and has no number for them.",
     # the metres: how far apart
@@ -613,10 +614,15 @@ class _Asker:
         """Longitude and latitude of the points in degrees from Greenwich, on the datum of the source system: what
         PROJ compares with an area of use."""
         from pyproj import Transformer
+        from pyproj.exceptions import ProjError
         geo, unit, greenwich = _base(self.source)
         if geo is None:
             raise _Unsettled(TEXTS["no_place"].format(points="these points"))
-        lon, lat = Transformer.from_crs(self.source, geo, always_xy=True).transform(self.xy[:, 0].tolist(), self.xy[:, 1].tolist(), errcheck=False)
+        try:
+            back = Transformer.from_crs(self.source, geo, always_xy=True)
+        except ProjError as e:                               # PROJ has only the way there for some projections. To another system it then makes no Transformer; to itself it does
+            raise _Unsettled(TEXTS["no_way_back"].format(system=_label(self.source))) from e
+        lon, lat = back.transform(self.xy[:, 0].tolist(), self.xy[:, 1].tolist(), errcheck=False)
         lon = self.lon_as_given = np.asarray(lon, dtype=float) * unit + greenwich
         with np.errstate(invalid="ignore"):
             return (lon + 180.0) % 360.0 - 180.0, np.asarray(lat, dtype=float) * unit

@@ -1167,6 +1167,14 @@ def test_the_document_has_the_sentences_on_the_tolerance(only_grids):
     assert 'the position is "beyond" a tolerance of 2 m, while the way `check` names is stated at 1.01 m, which is within it' in use
 
 
+def test_a_system_without_a_way_back_against_itself(only_grids):
+    """PROJ has only the way there for some projections, Wagner VII for one. To another system it then makes no Transformer; to itself it does."""
+    only_grids()
+    r = check("ESRI:54076", "ESRI:54076", [(1000, 1000), (2000, 1000)])
+    assert (r.status, r.reason, r.groups[0].advice) == ("undetermined", "PROJ has no way back from the coordinates of ESRI:54076 to longitude and latitude", "none")
+    assert r.groups[0].points == (0, 1) and r.groups[0].message == r.reason + "." == r.position_reason[0]
+
+
 def test_the_result_as_data(only_grids):
     only_grids(BE)
     r = check(31370, 4326, [at(31370, 4.4 + i / 100, 50.9) for i in range(8)], tolerance=0.02)
