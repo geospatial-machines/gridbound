@@ -79,7 +79,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 90              # not seen yet; the slowest on Linux took 18
+    timeout-minutes: 90              # seen on Windows: 13 to 16 minutes
     env:
       MOST_SKIPPED: 4                # the one above, and three for tools/run_capped.py, which needs ps and process groups
     defaults:
