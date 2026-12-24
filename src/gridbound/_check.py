@@ -111,6 +111,8 @@ TEXTS = {
     "outside": "Its area of use ({area}) does not hold {points}: {first}.",
     "outside_no_change": "The area of use PROJ gives for {op} ({area}) does not hold {points}: {first}.",
     "outside_look": "The coordinates or the system may not be what you think: look at the order of x and y, the units, and the code of the system.",
+    # added where a ballpark operation has no other way, or PROJ gives no coordinates, and the source system itself is not made for the place
+    "outside_source": "{which} outside the area of use of {system}{area}: {first}.",
     # check_points, because the grid in use has no value there
     "no_value": "The file{file} has no value at {points}: PROJ takes that for a shift of zero, and left longitude and latitude as they were.",
     "part_value": "The values of the file{file} end at {points}: PROJ mixes them with a shift of zero, and part of the shift is missing.",
@@ -583,7 +585,7 @@ class _Asker:
         if geo is None:
             raise _Unsettled(TEXTS["no_place"].format(points="these points"))
         lon, lat = Transformer.from_crs(self.source, geo, always_xy=True).transform(self.xy[:, 0].tolist(), self.xy[:, 1].tolist(), errcheck=False)
-        lon = np.asarray(lon, dtype=float) * unit + greenwich
+        lon = self.lon_as_given = np.asarray(lon, dtype=float) * unit + greenwich
         with np.errstate(invalid="ignore"):
             return (lon + 180.0) % 360.0 - 180.0, np.asarray(lat, dtype=float) * unit
 
@@ -927,7 +929,11 @@ def _short(text, longest=LONGEST) -> str:
 
 
 def _area(op: _Op) -> str:
-    text = _short(op.area or "unknown")
+    return _area_named(op.area or "unknown")
+
+
+def _area_named(name) -> str:
+    text = _short(name)
     return text if text.endswith(" ...") else text.rstrip(".")
 
 
@@ -1017,6 +1023,26 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
     if any(g.read_by_proj for g in used.grids):
         s.insert(1, T["reads_itself"])
     return "none", s
+
+
+def _with_the_place(asker, g, idx):
+    """The group, and in its message a word on those of its points that lie outside the area of use of the source system itself. Most
+    often their order, their unit or the system is then another than was said. It is added where the operation in use is a ballpark
+    one and check found no other way, and where PROJ gives no coordinates. Nothing but the message changes. `idx` are the group's
+    points by their place among the asker's, None where they have none."""
+    T, area = TEXTS, None if idx is None else asker.source.area_of_use
+    if area is None or not (g.status == UNDETERMINED or (g.ballpark and g.way is None)):
+        return g
+    lon, lat = asker.lon[idx], asker.lat[idx]
+    out = idx[np.isfinite(lon) & np.isfinite(lat) & ~_in_box((area.west, area.south, area.east, area.north), lon, lat)]
+    if len(out) == 0:
+        return g
+    which = _these(out) if len(out) == len(idx) else T["some_points"].format(k=len(out), n=len(idx))
+    number = lambda v: f"{v:.5g}" if 1e-4 <= abs(v) < 99999 else f"{round(v)}"         # never with an exponent
+    first = ("the first is at " if len(out) > 1 else "it is at ") + f"longitude {number(asker.lon_as_given[out[0]])}, latitude {number(asker.lat[out[0]])}"
+    said = T["outside_source"].format(which=which[0].upper() + which[1:] + (" lie" if len(out) > 1 else " lies"), system=asker.source.name,
+                                      area=f" ({_area_named(area.name)})" if area.name else "", first=first)
+    return replace(g, message=" ".join((g.message, said, T["outside_look"])))
 
 
 def _missing_too(op: _Op, more="") -> str:
@@ -1141,6 +1167,7 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
     states = {g.status for g in groups}
     status = states.pop() if len(states) == 1 else MIXED
     reason = "; ".join(g.message[:-1] for g in groups) if status == UNDETERMINED else None
+    groups = [_with_the_place(asker, g, idx) for g, (_, _, idx) in zip(groups, found)]
     note = TEXTS["sample"].format(asked=len(asked), given=len(xy)) if sampled else None
     return CheckResult(status, tuple(groups), points_asked=len(asked), reason=reason, note=note, **facts, **metres)
 

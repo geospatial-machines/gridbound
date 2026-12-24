@@ -158,7 +158,8 @@ def test_an_answer_stays_short(only_grids):
     from test_check import ROWS, at, have_grid
     asked = [(f"row {k}", files, a, b, at(a, lon, lat), (1, 10, 1200)) for k, (lon, lat, a, b, _, _, more) in ROWS.items() if k in (3, 4, 8, 10, 17, 19, 20) for files in ([], more)]
     asked += [("4 steps, the scopes of each", [], 6322, 4152, (-158.34, 21.14), (10, 1200)), ("every state of the USA by name", [], 4267, 4269, (-100.0, 40.0), (10, 1200)),
-              ("British Columbia", ["ca_nrc_ntv2_0.tif"], 8246, 4267, (-127.7137, 52.414), (10, 1200)), ("Newfoundland", ["ca_nrc_ntv2_0.tif"], 8252, 4269, (-57.2998, 49.0819), (10,))]
+              ("British Columbia", ["ca_nrc_ntv2_0.tif"], 8246, 4267, (-127.7137, 52.414), (10, 1200)), ("Newfoundland", ["ca_nrc_ntv2_0.tif"], 8252, 4269, (-57.2998, 49.0819), (10,)),
+              ("the USA, swapped", [], 4267, 4269, (40.0, -100.0), (1, 10, 1200)), ("no coordinates, swapped", [], 4326, 3857, (40.0, -100.0), (1, 10, 1200)), ("Paris to NAD83, swapped", [], 4807, 4269, (54.0, 0.5), (1, 10, 1200))]
     for name, files, a, b, (x, y), numbers in asked:
         if not all(map(have_grid, files)):
             continue

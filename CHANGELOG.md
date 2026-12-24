@@ -18,7 +18,9 @@ The versions before 0.2.0 were not published. They are listed because the docume
 
 **On the command line** `gridbound list SOURCE TARGET`, or `gridbound list SOURCE`, gives only those operations. Without arguments it is as it was.
 
-No table changed, no bound, and no result in Python.
+**In `check`, the message says when a point lies outside the area of use of the source system.** It does so where PROJ uses a ballpark operation and there is no other way, or gives no coordinates at all. It then also says where the point lies and what to look at: the order of x and y, the units, and the code of the system. Before, a place in the USA with longitude and latitude swapped got no such hint, neither from NAD27 to NAD83 nor from WGS 84 to Web Mercator. Only the message changed. A swap that stays inside the area is not noticed.
+
+No table changed, no bound, and no other result in Python.
 
 ## 0.3.1
 

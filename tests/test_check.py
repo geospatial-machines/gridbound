@@ -1148,6 +1148,71 @@ def test_a_latitude_beyond_the_pole_does_not_end_the_process():
         assert r.returncode == 0 and r.stdout.strip(), (points, r.returncode, r.stderr[-300:])
 
 
+LOOK = "The coordinates or the system may not be what you think: look at the order of x and y, the units, and the code of the system."
+OFFSET = "PROJ uses a ballpark operation here, Ballpark geographic offset from {} to {}: it treats the two datums as one and has no stated accuracy. check found no other way in this version of PROJ."
+
+
+def test_a_point_outside_the_area_of_the_source_system(only_grids):
+    """Longitude and latitude swapped, or metres for degrees. Where a ballpark operation has no other way, and where PROJ gives no
+    coordinates, the message says where the point lies and what to look at. Word for word, but for the long name of an area."""
+    only_grids()
+    america = r"NAD27 \(North and central America: Antigua and Barbuda - onshore\. .{10,80} \.\.\.\)"
+    for a, b, p, before, system, where in (
+            (4267, 4269, (40, -100), OFFSET.format("NAD27", "NAD83"), america, "longitude 40, latitude -100"),
+            (4267, 4269, (40, -85), OFFSET.format("NAD27", "NAD83"), america, "longitude 40, latitude -85"),
+            (4267, 4269, (500000, 4400000), OFFSET.format("NAD27", "NAD83"), america, "longitude 500000, latitude 4400000"),
+            (4326, 3857, (40, -100), "PROJ gives no coordinates at this point.", r"WGS 84 \(World\)", "longitude 40, latitude -100"),
+            (4267, 4269, (100.25, 0.00002), OFFSET.format("NAD27", "NAD83"), america, "longitude 100\\.25, latitude 0")):
+        [g] = check(a, b, p).groups
+        assert g.message.startswith(before) and re.fullmatch(rf" This point lies outside the area of use of {system}: it is at {where}\. {re.escape(LOOK)}", g.message[len(before):]), (a, b, p, g.message)
+    [g] = check(4313, 4258, (50.85, 4.35)).groups              # here the operation's own area says it already, and says it once
+    assert g.advice == "check_points" and g.message.count(LOOK) == 1 and "BD72 (" not in g.message
+
+
+def test_only_the_points_outside_that_area_are_meant(only_grids):
+    """In the unit of the source system: EPSG:4807 counts in grads from Paris, so that a latitude of 54 is in France and 101 beyond the
+    pole. A group can hold points on both sides, and a system can have no area at all."""
+    only_grids()
+    say = lambda a, b, p: check(a, b, p).groups[0].message.partition(" in this version of PROJ.")[2]
+    assert say(4807, 4269, (0.5, 54.0)) == say(4807, 4269, [(0.5, 54.0), (0.4, 53.0)]) == ""
+    assert say(4807, 4269, (2, 95)) == f" This point lies outside the area of use of NTF (Paris) (France - onshore - mainland and Corsica): it is at longitude 4.1372, latitude 85.5. {LOOK}"
+    assert "latitude 90.9. " in say(4807, 4269, (2, 101))
+    assert say(4807, 4269, [(0.5, 54.0), (54.0, 0.5), (0.4, 53.0)]).startswith(" 1 of these 3 points lies outside the area of use of NTF (Paris) (France - onshore - mainland and Corsica): it is at longitude 50.937, latitude 0.45. ")
+    assert say(4807, 4269, [(0.5, 54.0), (54.0, 0.5), (53.0, 0.4)]).startswith(" 2 of these 3 points lie outside the area of use of NTF (Paris)") and "): the first is at longitude 50.937, " in say(4807, 4269, [(0.5, 54.0), (54.0, 0.5), (53.0, 0.4)])
+    assert say(4807, 4269, [(54.0, 0.5), (53.0, 0.4)]).startswith(" These points lie outside the area of use of NTF (Paris)")
+    assert say("+proj=longlat +ellps=intl +type=crs", 4326, (40, -100)) == ""
+    behind = check(4326, "+proj=ortho +lat_0=50 +lon_0=4 +type=crs", [(-170, -40), (40, -100)]).groups[0]        # the other side of the globe, and a latitude there is not
+    assert behind.message.startswith("PROJ gives no coordinates at these points. 1 of these 2 points lies outside the area of use of WGS 84 (World): it is at longitude 40, latitude -100. ")
+
+
+def test_nothing_but_the_message_changes_for_such_a_point(only_grids, monkeypatch):
+    """Status, advice, flags, reasons, numbers and verdicts are as they would be without that sentence, with a tolerance too."""
+    questions = [(4267, 4269, (40, -100)), (4326, 3857, (40, -100)), (4326, 3857, [(4, 50), (40, -100), (0, 91)]), (4267, 4269, [(-100, 40), (40, -100), (-90, 35), (41, -100)]),
+                 (4807, 4269, [(0.5, 54.0), (54.0, 0.5)]), (4267, 4269, [(math.nan, 1), (40, -100)])]
+    only_grids()
+    with_it = [check(a, b, p, tolerance).as_dict() for a, b, p in questions for tolerance in (None, 1)]
+    monkeypatch.setattr(_check, "_with_the_place", lambda asker, g, idx: g)
+    without = [check(a, b, p, tolerance).as_dict() for a, b, p in questions for tolerance in (None, 1)]
+    for x, y in zip(with_it, without):
+        said = [(g.pop("message"), h.pop("message")) for g, h in zip(x["groups"], y["groups"])]
+        assert x == y and any(LOOK in m for m, _ in said) and all(m == n or (m.startswith(n + " ") and m.endswith(LOOK)) for m, n in said)
+    assert with_it[2]["reason"] == "PROJ gives no coordinates at this point" and with_it[2]["position_reason"] == ["PROJ gives no coordinates at this point."]
+
+
+def test_the_command_line_says_it_too(only_grids, capsys):
+    only_grids()
+    code, out = run(capsys, 4326, 3857, 40, -100)
+    assert code == 1 and "This point lies outside the area of use of WGS 84 (World): it is at longitude 40, latitude -100." in out and LOOK in out
+
+
+def test_the_document_says_what_is_not_noticed(only_grids):
+    """A swap that stays inside the area of use: x and y of Lambert 72."""
+    only_grids()
+    use = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
+    assert "A swap that stays inside the area is not noticed: (195000, 105000) in Lambert 72 is still in Belgium." in use
+    assert LOOK not in check(31370, 4326, (195000, 105000)).groups[0].message and LOOK in check(31370, 4326, (4.35, 50.85)).groups[0].message
+
+
 FORBIDDEN = re.compile(r"\b(error|errors|wrong|wrongly|bug|bugs|fault|faults|faulty|fails|failed|failure|ignores|ignored|overlooks|overlooked|skips|skipped|"
                        r"silently|shortcoming|shortcomings)\b", re.I)
 
