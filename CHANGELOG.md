@@ -4,7 +4,7 @@ The versions before 0.2.0 were not published. They are listed because the docume
 
 ## 0.4.0
 
-Not published yet.
+Version of 24 December 2026.
 
 **For users of the MCP server, two things change:**
 
@@ -30,7 +30,7 @@ Not published yet.
 
 Where the systems or PROJ are the reason, it stays `none`. No other advice changed, and no status.
 
-**For Windows,** where gridbound has not run so far, a reading of the code showed two things that are mended. `gridbound rebuild` needed a module that Python does not have there. And `gridbound check`, with its output going into a pipe or a file, ended where a name of EPSG has a letter that the code page lacks, such as "Côte d'Ivoire" in a Japanese one; the letter is now written as "?". Text files are read and written as UTF-8 on every system.
+**The tests now run on Windows too,** with Python 3.13, and pass. No earlier version was tested there. Two things had to be mended for it: `gridbound rebuild` needed a module that Python does not have on Windows; and `gridbound check`, with its output going into a pipe or a file, ended where a name of EPSG has a letter that the code page lacks, such as "Côte d'Ivoire" in a Japanese one; the letter is now written as "?". Text files are read and written as UTF-8 on every system.
 
 No table changed, no bound, and no other result in Python.
 
