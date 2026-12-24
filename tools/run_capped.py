@@ -43,6 +43,8 @@ def main(argv=None):
     ap.add_argument("--every", type=float, default=5.0, help="seconds between checks")
     ap.add_argument("command", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
+    if not hasattr(os, "killpg"):
+        ap.error("this needs ps and process groups, as macOS and Linux have them; Windows has not")
     cmd = a.command[1:] if a.command[:1] == ["--"] else a.command
     if not cmd:
         ap.error("no command")
@@ -54,7 +56,7 @@ def main(argv=None):
     t0 = time.time()
     peak, low, why, code = 0.0, free(), None, None
     size, heard = -1, t0
-    with open(a.log, "w") as log:
+    with open(a.log, "w", encoding="utf-8", newline="\n") as log:
         log.write(f"[run_capped] limits: memory {a.max_rss_gb:g} GB, time {a.max_hours:g} h, free disk {a.min_free_gb:g} GB"
                   + (f", silence {a.max_silent_min:g} min" if a.max_silent_min is not None else "") + f"; {' '.join(cmd)}\n")
         log.flush()

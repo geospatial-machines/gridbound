@@ -12,4 +12,4 @@ EXAMPLES = sorted((Path(__file__).resolve().parent.parent / "examples").glob("0*
 def test_example(script):
     out = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr
-    assert out.stdout == (script.parent / "expected" / f"{script.stem}.txt").read_text()
+    assert out.stdout == (script.parent / "expected" / f"{script.stem}.txt").read_text(encoding="utf-8")

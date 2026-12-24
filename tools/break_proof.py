@@ -290,7 +290,7 @@ def main(argv=None):
     out["broken"] = bool(max(flat) > 1.0)
     text = json.dumps(out, indent=1)
     if a.out:
-        with open(a.out, "w") as f:
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
             f.write(text + "\n")
     print(text)
     return 1 if out["broken"] else 0

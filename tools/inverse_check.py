@@ -97,7 +97,7 @@ def main(argv=None):
             print(f"table {k} of {len(jobs)}: {r['table']}  {r['largest_distance_m']:.3g} m", flush=True)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    json.dump(dict(points_per_table=a.points, tables=rows), open(out / "inverse.json", "w"), indent=1)
+    json.dump(dict(points_per_table=a.points, tables=rows), open(out / "inverse.json", "w", encoding="utf-8", newline="\n"), indent=1)
     by = {}
     for r in rows:
         by.setdefault(r["method"], []).append(r)
@@ -125,7 +125,7 @@ def main(argv=None):
     for r in sorted(rows, key=lambda r: r["table"]):
         L.append(f"| `{r['table']}` | {r['source_crs']} | `{r['method']}` | {r['points']} | {r['largest_distance_m']:.2g} | "
                  f"{r['largest_rate_ppm']:.4g} | {r['adds_to_a_segment_m']:.2g} | {r['allowance_m']:g} |")
-    (out / "INVERSE.md").write_text("\n".join(L) + "\n")
+    (out / "INVERSE.md").write_text("\n".join(L) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(rows)} tables; most added to a segment {worst['adds_to_a_segment_m']:.3g} m ({worst['table']}); above the allowance: {len(over)}")
     return 1 if over else 0
 

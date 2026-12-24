@@ -1,0 +1,2 @@
+# Every file is checked out as it stands in the repository. Without this, git on Windows writes text files with other line endings.
+* -text

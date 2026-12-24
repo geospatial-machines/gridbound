@@ -50,7 +50,7 @@ def main(argv=None) -> int:
     if args.natural_earth:
         ne_zip = Path(args.natural_earth)
     else:
-        ne = json.loads((HERE / "specs.json").read_text())["natural_earth"][kind]
+        ne = json.loads((HERE / "specs.json").read_text(encoding="utf-8"))["natural_earth"][kind]
         ne_zip = fetch(ne["url"], ne["sha256"], Path(args.out) / "_naturalearth")
     mask = dict(source=kind, field="iso_3166_2", values=list(args.state)) if args.state else dict(source=kind, field="ADM0_A3", values=list(args.country))
     spec = dict(key=args.key, name=args.key, source_crs=args.source_crs, target_crs=args.target_crs, mask=mask,

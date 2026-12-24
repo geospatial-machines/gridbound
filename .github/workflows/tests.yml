@@ -1,4 +1,4 @@
-# The test suite on a clean machine, for each Python version the package supports.
+# The test suite on a clean machine: on Linux for each Python version the package supports, on Windows for one.
 #
 # The tests that compare with PROJ need the grid files and are skipped without them. So the grids are fetched
 # once from PROJ's server, checked by their hashes and cached, and the run fails if more tests are skipped than
@@ -65,6 +65,45 @@ jobs:
         run: |
           export GRIDBOUND_GRID_DIR="$HOME/gridbound-data/proj"
           export GRIDBOUND_NATURAL_EARTH="$HOME/gridbound-data/naturalearth/ne_10m_admin_0_map_units.zip"
+          python -m pytest -rs --junitxml=report.xml
+      - name: No more tests skipped than expected
+        run: |
+          python - <<'EOF'
+          import os, sys, xml.etree.ElementTree as ET
+          suites = list(ET.parse("report.xml").getroot().iter("testsuite"))
+          tests, skipped = (sum(int(s.get(k)) for s in suites) for k in ("tests", "skipped"))
+          most = int(os.environ["MOST_SKIPPED"])
+          print(f"{tests - skipped} tests ran, {skipped} skipped, at most {most} expected")
+          sys.exit(1 if skipped > most or tests == skipped else 0)
+          EOF
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90              # not seen yet; the slowest on Linux took 18
+    env:
+      MOST_SKIPPED: 4                # the one above, and three for tools/run_capped.py, which needs ps and process groups
+    defaults:
+      run:
+        shell: bash                  # the one of Git for Windows, so that the steps are written as on Linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1            # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0        # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: python -m pip install ".[test,mcp]"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9               # v6.1.0
+        with:                        # a copy of its own: one made on Linux is unpacked to another folder here
+          path: ~/gridbound-data
+          key: grids-windows-${{ hashFiles('src/gridbound/specs.json', 'tools/fetch_grids.py') }}
+      - name: The grids from PROJ's server, each checked by its hash
+        run: python tools/fetch_grids.py "$(cygpath -m ~/gridbound-data)"
+      - name: Tests
+        run: |
+          export GRIDBOUND_GRID_DIR="$(cygpath -m ~/gridbound-data/proj)"
+          export GRIDBOUND_NATURAL_EARTH="$(cygpath -m ~/gridbound-data/naturalearth/ne_10m_admin_0_map_units.zip)"
           python -m pytest -rs --junitxml=report.xml
       - name: No more tests skipped than expected
         run: |

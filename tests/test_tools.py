@@ -107,13 +107,24 @@ def test_tables_that_are_not_part_of_the_package_are_not_a_difference(tmp_path, 
     (tmp_path / "pending").mkdir()
     known = rebuild._manifest(SHIPPED, [dict(file=shipped.name, header=read_header(shipped))])
     known[shipped.name]["key"] = "BR96z25S"
-    (tmp_path / "pending" / "manifest.json").write_text(json.dumps(dict(tables=known)))
+    (tmp_path / "pending" / "manifest.json").write_text(json.dumps(dict(tables=known)), encoding="utf-8")
     code, out = run()
     assert code == 0 and "compared with the pending tables: 1 identical" in out, out
     known[shipped.name]["payload_sha256"] = "0" * 64
-    (tmp_path / "pending" / "manifest.json").write_text(json.dumps(dict(tables=known)))
+    (tmp_path / "pending" / "manifest.json").write_text(json.dumps(dict(tables=known)), encoding="utf-8")
     code, out = run()
     assert code == 1 and "1 with other rates" in out, out
+
+
+def test_the_rebuild_runs_without_the_module_resource(tmp_path, monkeypatch, capsys):
+    """Python on Windows does not have it. The rebuild then says nothing of the peak of its memory, and all else."""
+    import sys
+    monkeypatch.setitem(sys.modules, "resource", None)
+    monkeypatch.setattr(rebuild, "fetch", lambda url, *a, **k: Path(url))
+    monkeypatch.setattr(rebuild, "make_region", lambda spec, *a, **k: [])
+    assert rebuild.main(["--work", str(tmp_path / "work"), "--only", "BR96z25S"]) == 0
+    out = capsys.readouterr().out
+    assert "peak memory" not in out and " GB free" in out, out
 
 
 def test_local_build_of_a_table_that_does_not_ship(tmp_path, grid_dir, ne_zip):

@@ -15,7 +15,7 @@ def headers():
 
 
 def test_manifest_matches_the_files():
-    m = json.loads((TABLES / "manifest.json").read_text())["tables"]
+    m = json.loads((TABLES / "manifest.json").read_text(encoding="utf-8"))["tables"]
     files = {f.name for f in TABLES.glob("*.gbt")}
     assert files == set(m) and len(files) > 20
     for name, entry in m.items():
@@ -60,7 +60,7 @@ def test_a_block_table_ships_next_to_its_full_table():
     hs = headers()
     for name, h in hs.items():                         # on the same pairs
         if h["variant"] == "block" and h["reference"]["grid"]["name"] in BLOCK_ONLY:
-            local = json.loads((TABLES / "manifest.json").read_text())["local_build"]
+            local = json.loads((TABLES / "manifest.json").read_text(encoding="utf-8"))["local_build"]
             assert name.replace("-block", "") in local and name.replace("-block", "") not in hs
             assert h["validated"]["same_pairs_as"] == name.replace("-block.gbt", "")
         elif h["variant"] == "block":

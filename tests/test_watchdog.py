@@ -1,8 +1,12 @@
 """The watchdog of long runs: a run that stops writing is stopped, and one that ends is left alone."""
+import os
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="run_capped.py reads the memory with ps and stops a whole process group: Windows has neither")
 TOOL = Path(__file__).resolve().parents[1] / "tools" / "run_capped.py"
 
 
@@ -11,7 +15,7 @@ def run(tmp_path, code, *limits):
     p = subprocess.run([sys.executable, str(TOOL), "--max-rss-gb", "2", "--max-hours", "0.02", "--min-free-gb", "0", "--every", "0.5",
                         "--watch", str(tmp_path), *limits, "--log", str(log), "--", sys.executable, "-c", code],
                        capture_output=True, text=True, timeout=120)
-    return p.returncode, log.read_text()
+    return p.returncode, log.read_text(encoding="utf-8")
 
 
 def test_a_silent_run_is_stopped(tmp_path):

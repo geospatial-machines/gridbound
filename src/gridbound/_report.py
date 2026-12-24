@@ -92,7 +92,7 @@ def write_reports(tables_dir, docs_dir, left_out=(), pending_dir=None, local_dir
                                      "build (docs/TABLES.md).")
     if left_out:
         o += ["## Regions left out by the rebuild", ""] + [f"- {x['key']}, {x['name']}: {x['reason']}." for x in left_out] + [""]
-    (docs_dir / "OPERATIONS.md").write_text("\n".join(o))
+    (docs_dir / "OPERATIONS.md").write_text("\n".join(o), encoding="utf-8", newline="\n")
 
     from ._boundary import LENGTHS
     from ._validate import SEPARATIONS, upper95
@@ -223,4 +223,4 @@ def write_reports(tables_dir, docs_dir, left_out=(), pending_dir=None, local_dir
                                                            f"bound {tt[n][2]:.3f}" for n in ("inner_edges", "corner_slivers", "across", "cell_edges", "outer_edge",
                                                                                               "validated_edge", "no_rate", "antimeridian"))
           + f". Bounds given where none may be, all tables: {none_due}.", ""]
-    (docs_dir / "VALIDATION.md").write_text("\n".join(v))
+    (docs_dir / "VALIDATION.md").write_text("\n".join(v), encoding="utf-8", newline="\n")

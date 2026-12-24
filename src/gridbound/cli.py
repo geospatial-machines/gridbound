@@ -63,7 +63,16 @@ def _op(s: str):
     return int(s) if s.isdigit() else s
 
 
+def _any_letter() -> None:
+    """A name of EPSG can hold a letter that the code page of a pipe or a file does not have, on Windows above all ("Côte d'Ivoire"
+    in a Japanese one). It is then written as "?", and the command does not end by it."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not (stream.encoding or "").lower().startswith("utf"):
+            stream.reconfigure(errors="replace")
+
+
 def main(argv=None) -> int:
+    _any_letter()
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] == "rebuild":                       # everything after it goes to the rebuild
         from .rebuild import main as rebuild_main

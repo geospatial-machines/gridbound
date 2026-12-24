@@ -50,7 +50,7 @@ packages = ["src/gridbound"]
 
 [tool.hatch.build.targets.sdist]
 # with a slash in front: these folders at the top only, not every folder of that name (a virtual environment has many)
-include = ["/src", "/tests", "/docs", "/examples", "/tools", "/README.md", "/LICENSE", "/NOTICE", "/CHANGELOG.md", "/.gitignore"]
+include = ["/src", "/tests", "/docs", "/examples", "/tools", "/README.md", "/LICENSE", "/NOTICE", "/CHANGELOG.md", "/.gitignore", "/.gitattributes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

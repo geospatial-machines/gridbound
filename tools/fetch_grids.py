@@ -21,7 +21,7 @@ FOR_TESTS = {"https://cdn.proj.org/de_adv_BETA2007.tif": "46e681fcc7d022dde1db1f
 
 def wanted() -> list[tuple[str, str, str]]:
     """Folder, address and hash of every file."""
-    specs = json.loads((ROOT / "src" / "gridbound" / "specs.json").read_text())
+    specs = json.loads((ROOT / "src" / "gridbound" / "specs.json").read_text(encoding="utf-8"))
     grids = {r["grid"]["url"]: r["grid"]["sha256"] for r in specs["regions"]}
     grids.update(FOR_TESTS)
     return [("proj", url, sha) for url, sha in sorted(grids.items())] + [("naturalearth", v["url"], v["sha256"]) for v in specs["natural_earth"].values()]

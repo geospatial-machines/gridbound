@@ -143,7 +143,7 @@ def changed(name: str) -> str:
 
 
 def read_specs():
-    specs = json.loads((ROOT / "src" / "gridbound" / "specs.json").read_text())
+    specs = json.loads((ROOT / "src" / "gridbound" / "specs.json").read_text(encoding="utf-8"))
     grids = {}
     for r in specs["regions"]:
         g = grids.setdefault(r["grid"]["name"], dict(licence=r["licence"], attribution=r["attribution"], regions=[], url=r["grid"]["url"], pending=r.get("pending"),

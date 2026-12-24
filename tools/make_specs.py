@@ -166,7 +166,7 @@ def main():
         v["sha256"] = sha(NE / v["name"])
         v["licence"] = "Public domain (Natural Earth)"
     out = Path(__file__).resolve().parent.parent / "src" / "gridbound" / "specs.json"
-    out.write_text(json.dumps(dict(format=3, natural_earth=ne, regions=regions), indent=1))
+    out.write_text(json.dumps(dict(format=3, natural_earth=ne, regions=regions), indent=1), encoding="utf-8", newline="\n")
     print(len(regions), "regions,", len({r["grid"]["name"] for r in regions}), "grid files")
     for stage in ("0.1", "0.2"):
         print(" ", stage, [r["key"] for r in regions if r["since"] == stage])

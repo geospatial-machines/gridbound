@@ -16,7 +16,7 @@ NE_ZIP = Path(os.environ.get("GRIDBOUND_NATURAL_EARTH", ROOT.parent / "data" / "
 
 os.environ["PROJ_NETWORK"] = "OFF"
 # PROJ also looks for grids in a folder of the user's own. An empty one here, so that no test depends on what is in it.
-USER_DIR = tempfile.TemporaryDirectory(prefix="gridbound-tests-")
+USER_DIR = tempfile.TemporaryDirectory(prefix="gridbound-tests-", ignore_cleanup_errors=True)        # Windows does not delete a file that is open
 os.environ["PROJ_USER_WRITABLE_DIRECTORY"] = USER_DIR.name
 import pyproj  # noqa: E402
 

@@ -1,5 +1,8 @@
 """The command line: the same answers as the Python functions, no number where there is no bound."""
 import json
+import os
+import subprocess
+import sys
 
 import gridbound as gb
 from gridbound.cli import main
@@ -44,6 +47,13 @@ def test_no_bound_prints_no_number(capsys):
     assert code == 1 and d["bound"] is None and d["reason"] and d["kind"] is None and d["rate_ppm"] is None
     code, out = run(capsys, "bound", "31370", "4326", "anything", "1", "2", "3", "4")
     assert code == 1 and "no table for this pair of systems" in out
+
+
+def test_a_name_the_code_page_cannot_write(tmp_path):
+    """Côte d'Ivoire, in a pipe that takes ASCII only, as a code page of Windows may lack a letter: a "?" in its place, and no end by it."""
+    env = {**os.environ, "PYTHONIOENCODING": "ascii"}
+    r = subprocess.run([sys.executable, "-m", "gridbound.cli", "check", "4142", "4326", "7", "-5"], capture_output=True, text=True, env=env)
+    assert r.returncode == 0 and "C?te d'Ivoire" in r.stdout and r.stderr == "", r.stderr[-300:]
 
 
 def test_list(capsys):

@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import sys
+import sysconfig
 from pathlib import Path
 
 import pytest
@@ -203,15 +204,21 @@ def payload(result):
     return json.loads(result.content[0].text)
 
 
+def the_command():
+    """The installed command gridbound-mcp: in the folder for scripts, which on Windows is not that of python.exe."""
+    command = Path(sysconfig.get_path("scripts")) / ("gridbound-mcp" + (".exe" if os.name == "nt" else ""))
+    if not command.exists():
+        pytest.skip("gridbound-mcp is not installed for this Python")
+    return command
+
+
 def talk(go, limit=120):
     """What go(ask, hello, tools, said) returns, held with the installed command gridbound-mcp in a process of its own. ask(tool, **arguments)
     gives an answer as data; `said` collects the texts of the answers as the client received them. The server sees no grid files."""
     pytest.importorskip("mcp")
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
-    command = Path(sys.executable).with_name("gridbound-mcp" + (".exe" if os.name == "nt" else ""))
-    if not command.exists():
-        pytest.skip("gridbound-mcp is not installed beside this Python")
+    command = the_command()
 
     async def session():
         user_folder = {"PROJ_USER_WRITABLE_DIRECTORY": os.environ["PROJ_USER_WRITABLE_DIRECTORY"], "PROJ_NETWORK": "OFF"}
@@ -347,9 +354,7 @@ def test_the_installed_command_as_a_client_uses_it(only_grids):
     pytest.importorskip("mcp")
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
-    command = Path(sys.executable).with_name("gridbound-mcp" + (".exe" if os.name == "nt" else ""))
-    if not command.exists():
-        pytest.skip("gridbound-mcp is not installed beside this Python")
+    command = the_command()
 
     london = ([530000.0, 180000.0], [530250.0, 180000.0])
     parcel = [[600000.0, 200000.0], [600100.0, 200000.0], [600100.0, 200100.0], [600000.0, 200100.0]]

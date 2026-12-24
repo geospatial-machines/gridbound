@@ -100,15 +100,18 @@ def main(argv=None) -> int:
 
     os.environ["PROJ_NETWORK"] = "OFF"
     os.environ["GRIDBOUND_WORKERS"] = str(max(1, args.workers))
-    import resource
     import shutil
     import pyproj
+    try:
+        import resource
+    except ModuleNotFoundError:                             # Python on Windows does not have it: the peak of the memory is then not given
+        resource = None
     work = Path(args.work)
     grids = work / "grids"
     grids.mkdir(parents=True, exist_ok=True)
     pyproj.datadir.append_data_dir(str(grids.resolve()))
     pyproj.network.set_network_enabled(False)
-    specs = json.loads((HERE / "specs.json").read_text())
+    specs = json.loads((HERE / "specs.json").read_text(encoding="utf-8"))
     regions = [r for r in specs["regions"] if not args.only or r["key"] in args.only]
     keys = {r["key"] for r in regions} if args.only else None
     out = (HERE / "tables") if args.update_shipped else (work / "tables")
@@ -157,8 +160,8 @@ def main(argv=None) -> int:
                 shutil.move(str(dest / rec["file"]), str(out_local / rec["file"]))
                 local.append(rec)
                 print(f"    not shipped ({r['ship']['why']}): {rec['file']}")
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2 ** 30 if sys.platform == "darwin" else 2 ** 20)
-        print(f"  {time.time() - t1:.0f} s; peak memory of the run so far {peak:.1f} GB; {free_gb:.0f} GB free", flush=True)
+        peak = "" if resource is None else f"peak memory of the run so far {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2 ** 30 if sys.platform == 'darwin' else 2 ** 20):.1f} GB; "
+        print(f"  {time.time() - t1:.0f} s; {peak}{free_gb:.0f} GB free", flush=True)
 
     status = 0
     # three sets: the tables of the package; those of the local build (hashes kept in the package's manifest,
@@ -167,7 +170,7 @@ def main(argv=None) -> int:
         section = "local_build" if name == "local-build" else "tables"
         mpath = (PENDING_DIR if name == "pending" else HERE / "tables") / "manifest.json"
         new = _manifest(folder, recs)
-        doc = json.loads(mpath.read_text()) if mpath.exists() else {}
+        doc = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {}
         old = doc.get(section, {})
         if args.update_shipped:
             if keys is None:
@@ -187,7 +190,7 @@ def main(argv=None) -> int:
                 doc[section] = dict(sorted(keep.items()))
                 if name != "pending":
                     doc.setdefault("local_build", {})
-                mpath.write_text(json.dumps(doc, indent=1))
+                mpath.write_text(json.dumps(doc, indent=1), encoding="utf-8", newline="\n")
             print(f"{name} tables updated: {len(keep)} tables in {folder}")
         elif name == "pending" and not mpath.exists():      # the package does not ship them and holds no hashes of them
             if new:
@@ -203,7 +206,7 @@ def main(argv=None) -> int:
         write_reports(out, work, left_out, out_pending, out_local)
     if left_out:
         print(f"{len(left_out)} region(s) left out: " + "; ".join(f"{x['key']} ({x['reason']})" for x in left_out))
-        (work / "left_out.json").write_text(json.dumps(left_out, indent=1))
+        (work / "left_out.json").write_text(json.dumps(left_out, indent=1), encoding="utf-8", newline="\n")
     allrec = records + local + pending
     full = [x["header"] for x in allrec if x["header"]["variant"] == "full"]
     n_pairs = sum(h["validated"]["pairs_with_bound"] for h in full)

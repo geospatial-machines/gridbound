@@ -10,7 +10,7 @@ GRID = "de_lgl_bw_BWTA2017.tif"
 
 
 def test_only_the_block_tables_ship_in_both_directions():
-    m = json.loads((TABLES / "manifest.json").read_text())
+    m = json.loads((TABLES / "manifest.json").read_text(encoding="utf-8"))
     shipped = [f for f, x in m["tables"].items() if x["key"] == "BW"]
     local = [f for f, x in m["local_build"].items() if x["key"] == "BW"]
     assert shipped and all(f.endswith("-block.gbt") for f in shipped)

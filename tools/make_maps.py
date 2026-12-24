@@ -217,11 +217,11 @@ def main(argv=None):
                     classes=dict(edges_ppm=EDGES, colours=RAMP, labels=LABELS),
                     summary=dict(validated_cells=cells, median_rate_ppm=med, largest_rate_ppm=big,
                                  note="median: of the tables' own medians, weighted by their validated cells"))
-        (out / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")))
+        (out / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8", newline="\n")
         index.append(dict(name=name, operation=op, operation_code=code, grid=grid, regions=regions, margin=data["margin"], png=f"{name}.png",
                           data=f"{name}.json", median_rate_ppm=data["summary"]["median_rate_ppm"], largest_rate_ppm=data["summary"]["largest_rate_ppm"]))
         print(f"{name}: {W} x {Hh}, {len(tables)} table(s), {cells:,} cells")
-    (out / "index.json").write_text(json.dumps(index, indent=1))
+    (out / "index.json").write_text(json.dumps(index, indent=1), encoding="utf-8", newline="\n")
     print(f"{len(index)} maps in {out}")
 
 

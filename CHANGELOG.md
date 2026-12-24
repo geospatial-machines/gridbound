@@ -20,6 +20,8 @@ The versions before 0.2.0 were not published. They are listed because the docume
 
 **In `check`, the message says when a point lies outside the area of use of the source system.** It does so where PROJ uses a ballpark operation and there is no other way, or gives no coordinates at all. It then also says where the point lies and what to look at: the order of x and y, the units, and the code of the system. Before, a place in the USA with longitude and latitude swapped got no such hint, neither from NAD27 to NAD83 nor from WGS 84 to Web Mercator. Only the message changed. A swap that stays inside the area is not noticed.
 
+**For Windows,** where gridbound has not run so far, a reading of the code showed two things that are mended. `gridbound rebuild` needed a module that Python does not have there. And `gridbound check`, with its output going into a pipe or a file, ended where a name of EPSG has a letter that the code page lacks, such as "Côte d'Ivoire" in a Japanese one; the letter is now written as "?". Text files are read and written as UTF-8 on every system.
+
 No table changed, no bound, and no other result in Python.
 
 ## 0.3.1
