@@ -18,6 +18,8 @@ Without a tolerance every answer is word for word that of 0.4.0. With one, no ve
 
 **One repair in `check`.** PROJ has no way back to longitude and latitude for a few projections, Wagner VII for one. Such a system asked against itself raised pyproj's `ProjError`. The answer is now `undetermined`, with that as the reason. No system of EPSG is one; 4 of ESRI are with PROJ 9.8.1, and 24 with 9.5.1.
 
+**One repair in the MCP server.** A grid file fetched while the server runs now counts from the next question on, and one taken away no longer does. Before, `check_transformation` could go on answering `grid_missing` with the file in place: PROJ remembers in a running process that a file was not there. The server now has it look anew before each question. In Python nothing changed: there it takes a new start, as the message says.
+
 No table changed and no bound.
 
 ## 0.4.0

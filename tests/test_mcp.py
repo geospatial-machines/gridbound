@@ -5,6 +5,7 @@ the client receives them; and four conversations are held in which each question
 import asyncio
 import json
 import os
+import shutil
 import sys
 import sysconfig
 from pathlib import Path
@@ -212,16 +213,17 @@ def the_command():
     return command
 
 
-def talk(go, limit=120):
+def talk(go, limit=120, folder=None):
     """What go(ask, hello, tools, said) returns, held with the installed command gridbound-mcp in a process of its own. ask(tool, **arguments)
-    gives an answer as data; `said` collects the texts of the answers as the client received them. The server sees no grid files."""
+    gives an answer as data; `said` collects the texts of the answers as the client received them. The server sees no grid files, or those
+    in `folder`."""
     pytest.importorskip("mcp")
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     command = the_command()
 
     async def session():
-        user_folder = {"PROJ_USER_WRITABLE_DIRECTORY": os.environ["PROJ_USER_WRITABLE_DIRECTORY"], "PROJ_NETWORK": "OFF"}
+        user_folder = {"PROJ_USER_WRITABLE_DIRECTORY": str(folder or os.environ["PROJ_USER_WRITABLE_DIRECTORY"]), "PROJ_NETWORK": "OFF"}
         async with stdio_client(StdioServerParameters(command=str(command), args=[], env=user_folder)) as (read, write):
             async with ClientSession(read, write) as client:
                 hello, said = await client.initialize(), []
@@ -303,6 +305,30 @@ def test_conversation_that_ends_at_check():
         return await ask(tool, source_crs=31370, target_crs=4326, points=[A, B])
     d = talk(go)
     assert [g["status"] for g in d["groups"]] == ["grid_to_related_system"] and d["groups"][0]["advice"] == "use_related_system"
+
+
+def test_a_grid_file_counts_from_the_next_question_on(grid_dir, tmp_path):
+    """A client asks, fetches the grid the answer names, and asks again: the server is still the same process, and PROJ in it
+    remembers that the file was not there. So the server has it look anew before each question, for a file that has come and for one that
+    has gone. The questions follow each other at once: with version 2 of the MCP package a new thread takes over after some ten seconds
+    without one, and there PROJ looks anew by itself."""
+    file, asked = "be_ign_bd72lb72_etrs89lb08.tif", dict(source_crs=31370, target_crs=3812, points=[[152287, 176569]], tolerance=0.05)
+    if not (grid_dir / file).exists():
+        pytest.skip(f"grid file not present: {file}")
+
+    async def go(ask, hello, tools, said):
+        status = lambda d: [g["status"] for g in d["groups"]]
+        first = await ask("check_transformation", **asked)
+        assert status(first) == ["grid_missing"] and [f["name"] for f in first["groups"][0]["alternative"]["grids"]] == [file]
+        shutil.copyfile(grid_dir / file, tmp_path / file)
+        second = await ask("check_transformation", **asked)
+        assert status(second) == ["grid_used"] and "is stated at 0.01 m, which is within it" in second["groups"][0]["message"]
+        if os.name != "nt":                                      # Windows does not take away a file that is open
+            (tmp_path / file).unlink()
+            assert await ask("check_transformation", **asked) == first
+            shutil.copyfile(grid_dir / file, tmp_path / file)
+            assert await ask("check_transformation", **asked) == second
+    talk(go, folder=tmp_path)
 
 
 def test_conversation_from_the_list_to_a_bound():

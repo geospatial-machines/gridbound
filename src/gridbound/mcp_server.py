@@ -102,7 +102,10 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
     A long answer is shortened: scopes and names of areas are cut, or left out; "as alternative" or "as at 0" refers to
     what stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to their
     first entries, while `points_given` and `points_in_group` say how many there are."""
+    from pyproj import datadir
+
     from ._check import check
+    datadir.set_data_dir(datadir.get_data_dir())           # PROJ remembers that a grid file was not there; this makes it look anew, for one fetched since the last question
     r = check(_crs(source_crs), _crs(target_crs), points, tolerance)
     # the texts give way first, then the lists; with a tolerance the message is longer, and then the scopes and areas go altogether before the last two numbers do
     for most, longest in ((m, n) for m in (50, 20, 10, 5, 2, 1, 0) for n in (300, 150, 75, 40, 25, 0) if n or (tolerance is not None and m <= 2)):
