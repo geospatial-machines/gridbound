@@ -4,7 +4,7 @@ The versions before 0.2.0 were not published. They are listed because the docume
 
 ## 0.4.1
 
-Not published yet.
+Version of 28 December 2026.
 
 **New in `check`, only with a `tolerance`: the stated accuracy is set against it.** Where a group has no number in metres, its message said "position and distance not shown, because there is no number in metres here". It said so even where all is in order, since with the grid installed and in use there is nothing left to compare it with. The message now says what is stated. In Brussels, for 0.05 m, without the Belgian grid:
 
