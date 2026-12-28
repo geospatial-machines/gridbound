@@ -90,6 +90,38 @@ def test_systems_compare_as_in_the_bound_functions():
     assert ms.list_operations("esri:102114") == ms.list_operations("ESRI:102114") and "operations" in ms.list_operations("esri:102114")
 
 
+def test_a_pair_of_quotes_around_the_text_is_taken_off(only_grids):
+    """A client may send a system or an operation with its quotes inside the text. Each of the five tools then answers as without them,
+    whichever of the texts has them, also where there is no bound and where a system is WKT or PROJJSON."""
+    from pyproj import CRS
+    from test_check import at
+    only_grids()
+    line, sq, p = dict(point_a=A, point_b=B), dict(vertices=[A, B, [105100.0, 195100.0], [105000.0, 195100.0]]), dict(points=[list(at(31370, 4.4, 50.9))], tolerance=0.05)
+    pair, bd72, wgs84 = dict(source_crs="EPSG:31370", target_crs="3812"), CRS(31370), dict(source_crs="EPSG:31370", target_crs="EPSG:4326")
+    asked = [(bound, dict(pair, operation=op), more, lambda d: d["bound"] > 0) for bound, more in ((ms.distance_bound, line), (ms.direction_bound, line), (ms.area_bound, sq))
+             for op in ("15928", "EPSG:15928", "BD72 to ETRS89 (2)")]
+    asked += [(ms.distance_bound, dict(pair, operation="BD72 to ETRS89"), line, lambda d: d["instead"]["operations"][0]["operation_code"] == "EPSG:15928"),
+              (ms.distance_bound, dict(wgs84, operation="15929"), line, lambda d: d["instead"]["targets_with_a_table"] == ["EPSG:3812"]),
+              (ms.list_operations, pair, {}, lambda d: d["operations"]["EPSG:31370"]["EPSG:3812"]), (ms.list_operations, pair, dict(detail=True), lambda d: d["operations"]["EPSG:31370"]["EPSG:3812"]),
+              (ms.list_operations, dict(source_crs="31370"), {}, lambda d: d["operations"]), (ms.list_operations, wgs84, {}, lambda d: d["instead"]["targets_with_a_table"] == ["EPSG:3812"])]
+    asked += [(ms.check_transformation, systems, p, lambda d: d["status"] == "grid_missing") for systems in
+              (pair, dict(source_crs=bd72.to_wkt(), target_crs="3812"), dict(source_crs=bd72.to_wkt(pretty=True), target_crs="EPSG:3812"), dict(source_crs=bd72.to_json(), target_crs=CRS(3812).to_json()))]
+    for tool, texts, more, has in asked:
+        plain = tool(**texts, **more)
+        assert has(plain), (tool.__name__, texts)
+        for quote in "\"'":
+            for some in (set(texts), *({k} for k in texts)):
+                assert tool(**{k: f"{quote}{v}{quote}" if k in some else v for k, v in texts.items()}, **more) == plain, (tool.__name__, quote, some)
+
+
+def test_nothing_but_one_pair_of_quotes_is_taken_off(only_grids):
+    only_grids()
+    for text in ('"EPSG:31370', "EPSG:31370'", "\"EPSG:31370'", '""EPSG:31370""', "\u201cEPSG:31370\u201d", "`EPSG:31370`", "[EPSG:31370]", '"', '""'):
+        d = ms.check_transformation(text, 3812, [A])
+        assert d["status"] == "undetermined" and d["reason"].startswith("pyproj does not know the system"), text
+        assert "operations" not in ms.list_operations(text) and ms.distance_bound(text, 3812, 15928, A, B)["reason"] == "no table for this pair of systems", text
+
+
 def test_nothing_found_says_what_there_is_instead():
     d = ms.list_operations(31370, 4326)
     assert d["reason"] == "no table for this pair of systems" and d["instead"]["targets_with_a_table"] == ["EPSG:3812"]
@@ -277,6 +309,21 @@ def test_every_tool_takes_numbers():
             assert number["bound"] > 0 and number == await ask(tool, source_crs="31370", target_crs="EPSG:3812", operation="15928", **points)
         assert await ask("list_operations", source_crs=31370, target_crs=3812) == await ask("list_operations", source_crs="EPSG:31370", target_crs="3812")
         assert (await ask("check_transformation", source_crs=31370, target_crs=3812, points=[A]))["groups"][0]["status"] == "grid_missing"
+    talk(go)
+
+
+def test_every_tool_takes_text_with_its_quotes():
+    """As the client sends it: "\\"EPSG:31370\\"" where "EPSG:31370" was meant."""
+    async def go(ask, hello, tools, said):
+        sq = [A, B, [105100.0, 195100.0], [105000.0, 195100.0]]
+        pair, quoted = dict(source_crs="EPSG:31370", target_crs="EPSG:3812"), dict(source_crs='"EPSG:31370"', target_crs='"EPSG:3812"')
+        for tool, points in (("distance_bound", dict(point_a=A, point_b=B)), ("direction_bound", dict(point_a=A, point_b=B)), ("area_bound", dict(vertices=sq))):
+            plain = await ask(tool, **pair, operation="EPSG:15928", **points)
+            assert plain["bound"] > 0 and plain == await ask(tool, **quoted, operation='"EPSG:15928"', **points)
+        plain = await ask("list_operations", **pair)
+        assert plain["operations"] and plain == await ask("list_operations", **quoted)
+        plain = await ask("check_transformation", **pair, points=[A], tolerance=0.05)
+        assert plain["groups"][0]["status"] == "grid_missing" and plain == await ask("check_transformation", **quoted, points=[A], tolerance=0.05)
     talk(go)
 
 

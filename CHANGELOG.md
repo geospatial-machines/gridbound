@@ -20,6 +20,8 @@ Without a tolerance every answer is word for word that of 0.4.0. With one, no ve
 
 **One repair in the MCP server.** A grid file fetched while the server runs now counts from the next question on, and one taken away no longer does. Before, `check_transformation` could go on answering `grid_missing` with the file in place: PROJ remembers in a running process that a file was not there. The server now has it look anew before each question. In Python nothing changed: there it takes a new start, as the message says.
 
+**The MCP server reads a system or an operation without a pair of quotes around it.** Where a client sends `"EPSG:31370"` with the quotes inside the text, each of the five tools now answers as for `EPSG:31370`; nothing else is guessed.
+
 No table changed and no bound.
 
 ## 0.4.0

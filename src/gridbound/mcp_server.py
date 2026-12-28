@@ -41,6 +41,7 @@ def list_operations(source_crs: str | int | None = None, target_crs: str | int |
         return dict(pairs={s: {t: len(ops) for t, ops in to.items()} for s, to in listing.by_pair(listing.chosen(), bool).items()},
                     next=("detail needs a system. " if detail else "") + "Call list_operations again with source_crs, target_crs or both for the "
                     "operations. check_transformation needs no table and works for any other pair too.")
+    source_crs, target_crs = (None if c is None else _crs(c) for c in (source_crs, target_crs))
     ops = listing.chosen(source_crs, target_crs)
     if not ops:
         return listing.nothing_found(source_crs, target_crs)
@@ -139,14 +140,18 @@ def _answer(source_crs, target_crs, r) -> dict:
     """The result as plain data, and `instead` where the pair or the operation asked for has no table: what does."""
     d = _result_dict(r)
     if r.reason == REASONS["no_pair"]:
-        d["instead"] = listing.instead_of_a_pair(source_crs)
+        d["instead"] = listing.instead_of_a_pair(_crs(source_crs))
     elif r.reason == REASONS["no_operation"]:
-        d["instead"] = listing.instead_of_an_operation(source_crs, target_crs)
+        d["instead"] = listing.instead_of_an_operation(_crs(source_crs), _crs(target_crs))
     return d
 
 
 def _crs(s):
+    """A system or an operation as the library takes it. A client may send it with its quotes inside the text: one pair around it, "..." or
+    '...', is taken off. Nothing else is guessed, and no WKT or PROJJSON begins with one."""
     s = str(s).strip()
+    if len(s) > 2 and s[0] == s[-1] and s[0] in "\"'":
+        s = s[1:-1].strip()
     return int(s) if s.isdigit() else s
 
 
