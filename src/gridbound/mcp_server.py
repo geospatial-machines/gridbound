@@ -9,6 +9,7 @@ with it or, for check_transformation, on pyproj. Where there is no bound, the an
 """
 from __future__ import annotations
 
+import inspect
 import json
 
 from . import _listing as listing
@@ -181,7 +182,7 @@ def build_server():
         if hasattr(server, "_mcp_server"):
             server._mcp_server.version = __version__
     for fn in TOOLS:
-        server.tool()(fn)
+        server.tool(description=inspect.getdoc(fn))(fn)       # without the indentation of the code: up to Python 3.12 a docstring keeps it, and a client was sent it
     return server
 
 

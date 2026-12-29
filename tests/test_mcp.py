@@ -301,7 +301,7 @@ def test_what_a_client_is_sent_first():
     def plain(x):                                              # version 1 of the MCP package gives every field a title of its own
         return {k: plain(v) for k, v in x.items() if k != "title"} if isinstance(x, dict) else [plain(v) for v in x] if isinstance(x, list) else x
     definitions = json.dumps([plain(t.model_dump(mode="json", by_alias=True, exclude_none=True)) for t in tools])
-    assert len(definitions) + len(hello.instructions) <= 8000
+    assert len(definitions) + len(hello.instructions) <= 8000 and not any("\n " in t.description for t in tools)             # and the same on every Python: no indentation
 
 
 def test_the_answers_are_short_as_the_client_receives_them():
