@@ -18,7 +18,17 @@ r.height_change_m   # (-42.848334,) with it
 - **What was refused before:** a compound system is answered now. A height system alone is still refused, and the reason says to give it together with a horizontal system. Geocentric systems are still refused.
 - A system with three axes had an answer before, about the position only. It now also says so.
 
-For two systems without heights and points with two numbers every answer is word for word that of 0.4.1. Only where PROJ lists no operation at all for the place, and 0.4.1 ended in an `IndexError` of pyproj, there is an answer now. [`docs/USE.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#heights) has a section on it.
+[`docs/USE.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#heights) has a section on it.
+
+**For two systems without heights and points with two numbers** one thing differs from 0.4.1: NADCON 5, the first repair below. Every other status, advice, number and field is the same, and every word.
+
+**Repaired:**
+
+- **A zero in a file of NADCON 5 is a value.** From NAD83(HARN) to NAD83(FBN) nothing moved in two thirds of the conterminous USA, and NOAA's file says zero there. From 0.3.0 to 0.4.1 `check` took that for a gap in the file, as in the Austrian one, wherever an operation goes through it: from NAD27, NAD83 or NAD83(HARN) to NAD83(FBN), NAD83(NSRS2007) or NAD83(2011), from NAD83(FBN) to WGS 84, from these to an ITRF, and back. It showed only with NOAA's files installed, or with PROJ's network on. The coordinates pyproj gave were right. What `check` could say of them:
+  - the file has no value at the point, with `no_grid_value` and the advice `check_points`, where nothing was amiss;
+  - `no_grid_known` between NAD83(HARN) and NAD83(NSRS2007), with the route through NAD83(FBN) at hand; that is now `grid_alternative`, with the metres;
+  - beside a ballpark operation, a coarser way around it than there is, or none.
+- **Where PROJ lists no operation at all for a place,** `check` ended in an `IndexError` of pyproj. There is an answer now.
 
 **For the tests** `tools/fetch_grids.py` fetches four geoid files more, 4 MB together.
 

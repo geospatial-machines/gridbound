@@ -832,9 +832,9 @@ class _Asker:
         be steep on both sides of the point, since there can be a jump at the edge between two grids of one file."""
         out = [None] * len(x)
         for before, step, name in op.grid_steps:
-            # proj=gridshift is how PROJ reads the files of NADCON 5, between realisations of NAD83: there a zero is a value. From HARN to FBN nothing moved in two thirds of
-            # the conterminous USA. Without heights this is not told apart yet
-            if self.heights and re.search(r"\bproj=gridshift\b", step):
+            # proj=gridshift is how PROJ reads the files of NADCON 5, from NAD27 to NAD83 and between the realisations of NAD83. There a zero is a value: from HARN to FBN
+            # nothing moved in two thirds of the conterminous USA, state by state
+            if re.search(r"\bproj=gridshift\b", step):
                 continue
             to_degrees = "proj=unitconvert xy_in=rad xy_out=deg"
             at = self._pipeline(*before, to_degrees).transform(list(x), list(y), errcheck=False)

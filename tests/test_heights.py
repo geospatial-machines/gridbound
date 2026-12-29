@@ -371,14 +371,15 @@ def test_a_step_for_the_way_back_is_not_asked(only_grids):
 
 
 def test_a_shift_of_zero_can_be_a_value(only_grids):
-    """The files of NADCON 5 lie between realisations of NAD83, and where nothing moved they say zero. PROJ reads them with proj=gridshift. The Austrian file stands in for one here:
-    outside Austria its zeros are no values, and there a height file has its say as before."""
+    """The files of NADCON 5 lead from NAD27 to NAD83 and from one realisation of NAD83 to another, and where nothing moved they say zero. PROJ reads them with proj=gridshift. The
+    Austrian file stands in for one here: with proj=hgridshift, as PROJ reads that one, its zeros outside Austria are no values. With heights and without."""
     only_grids(AT)
     here, there = (((), f"proj={kind} grids={AT}", AT) for kind in ("gridshift", "hgridshift"))
-    asker = _check._Asker(CRS("EPSG:4312+5778"), CRS(4937), np.array([[*EMPTY["Rosenheim"], 0.0]]), [CRS(4312), CRS(4258)], heights=True)
     op = lambda *steps: type("Op", (), dict(grid_steps=tuple((("proj=unitconvert xy_in=deg xy_out=rad",), step, name) for _, step, name in steps)))
     x, y = ([v] for v in EMPTY["Rosenheim"])
-    assert asker.lacking(op(here), x, y) == [None] and asker.lacking(op(there), x, y) == asker.lacking(op(here, there), x, y) == [(AT, False)]
+    for asker in (_check._Asker(CRS("EPSG:4312+5778"), CRS(4937), np.array([[*EMPTY["Rosenheim"], 0.0]]), [CRS(4312), CRS(4258)], heights=True),
+                  _check._Asker(CRS(4312), CRS(4258), np.array([EMPTY["Rosenheim"]]))):
+        assert asker.lacking(op(here), x, y) == [None] and asker.lacking(op(there), x, y) == asker.lacking(op(here, there), x, y) == [(AT, False)]
 
 
 # --------------------------------------------------------------------------------------------------------- the position

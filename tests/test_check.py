@@ -592,6 +592,56 @@ def test_a_way_goes_through_no_file_without_a_value(only_grids):
         assert (_check._passes(asker, t, (asker.source, asker.target), np.array([0]), asker.xy) is not None) == passes
 
 
+# ----------------------------------------------------------------------------------- NADCON 5: there a zero is a value
+def noaa(folder, lon, lat, shifts):
+    """Small files in the form of NOAA's for NADCON 5, for PROJ to find: in each the same shift all around a place, north and east in arc-seconds."""
+    import tifffile
+    folder.mkdir()
+    about = "".join(f'<Item name="{name}"{more}>{value}</Item>' for name, more, value in (
+        ("TYPE", "", "HORIZONTAL_OFFSET"), ("interpolation_method", "", "biquadratic"),
+        *((k, f' sample="{i}" role="{k.lower()}"', v) for i in (0, 1) for k, v in (("DESCRIPTION", ("latitude_offset", "longitude_offset")[i]), ("UNITTYPE", "arc-second"))),
+        ("positive_value", ' sample="1"', "east")))
+    keys = (1, 1, 0, 2, 1024, 0, 1, 2, 1025, 0, 1, 2)        # longitude and latitude, and a value belongs to a node
+    for name, shift in shifts.items():
+        tifffile.imwrite(folder / name, np.zeros((9, 9, 2), dtype=np.float32) + np.float32(shift), photometric="minisblack", planarconfig="contig", metadata=None, extratags=[
+            (33550, "d", 3, (0.25, 0.25, 0.0), True), (33922, "d", 6, (0.0, 0.0, 0.0, round(lon) - 1.0, round(lat) + 1.0, 0.0), True),
+            (34735, "H", len(keys), keys, True), (42112, "s", 0, f"<GDALMetadata>{about}</GDALMetadata>", True)])
+    pyproj.datadir.append_data_dir(str(folder))              # only_grids() takes it away again
+
+
+NADCON5 = tuple(f"us_noaa_nadcon5_{k}_conus.tif" for k in ("nad27_nad83_1986", "nad83_1986_nad83_harn", "nad83_harn_nad83_fbn", "nad83_fbn_nad83_2007", "nad83_2007_nad83_2011"))
+TO_FBN, TO_2007 = NADCON5[2:4]
+MISSOURI, COLORADO = (-92.18, 40.11), (2357172, 1490667)     # the second in feet, EPSG:2878: 107.731 W, 37.993 N
+
+
+def test_a_zero_of_nadcon_5_is_a_value(only_grids, tmp_path):
+    """From NAD83(HARN) to NAD83(FBN) nothing moved in two thirds of the conterminous USA, state by state, and NOAA's file says zero there. That is no gap, as it is in the Austrian file.
+    NOAA's five files are 95 MB together, so these here are small and have its shifts at the place."""
+    only_grids()
+    noaa(tmp_path / "noaa", *MISSOURI, dict(zip(NADCON5, ((0.140872, -0.658274), (-0.005768, 0.010814), (0.0, 0.0), (-0.000642, 0.000258), (-0.000005, 0.000785)))))
+    g = one(4267, 6318, *MISSOURI)                           # NAD27 to NAD83(2011)
+    assert (g.status, g.no_grid_value, g.advice, g.outside_area) == ("grid_used", False, "none", False)
+    assert tuple(f.name for f in g.operation.grids) == NADCON5 and "no value" not in g.message
+    moved = np.subtract(Transformer.from_crs(4267, 6318, always_xy=True).transform(*MISSOURI), MISSOURI) * 3600
+    assert moved == pytest.approx((-0.646417, 0.134457), abs=2e-6)       # the sum of the five
+    back = check(6318, 4267, MISSOURI).groups[0]
+    assert (back.status, back.no_grid_value, back.advice) == ("grid_used", False, "none")
+    way = one(4152, 8990, *MISSOURI)                         # NAD83(HARN) to ITRF90: a ballpark operation, and the way around it goes through that file; the next one is stated at 3 m
+    assert way.ballpark and way.way_gives.name.startswith("NAD83(HARN) to NAD83(FBN) (1) + ") and way.way_gives.accuracy_m < 0.2 and way.kind == "computed with the grid"
+
+
+def test_a_route_with_a_zero_of_nadcon_5_is_an_alternative(only_grids, tmp_path):
+    """NAD83(HARN) to NAD83(NSRS2007): PROJ uses an operation without a grid. The route through NAD83(FBN) is stated as well as that one, and lies 21 mm from it."""
+    only_grids()
+    asked = check(2878, 3505, COLORADO).groups[0]
+    assert (asked.status, asked.advice) == ("grid_alternative", "choose_by_scope") and not any(f.installed for f in asked.alternative.grids)
+    noaa(tmp_path / "noaa", -107.731, 37.993, {TO_FBN: (0.0, 0.0), TO_2007: (0.000631, -0.000354)})
+    r = check(2878, 3505, COLORADO)
+    [g] = r.groups
+    assert (g.status, g.no_grid_value, g.advice, g.kind) == ("grid_alternative", False, "choose_by_scope", "computed with the grid")
+    assert r.position_difference_m == (pytest.approx(0.021, abs=0.0005),) and [f.name for f in g.relative_to.grids] == [TO_FBN, TO_2007] and "no value" not in g.message
+
+
 # ------------------------------------------------------------------------------------------------ points and systems
 def test_no_points_and_points_that_are_none(only_grids):
     only_grids()
