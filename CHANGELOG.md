@@ -35,6 +35,7 @@ r.height_change_m   # (-42.848334,) with it
   - `no_grid_known` between NAD83(HARN) and NAD83(NSRS2007), with the route through NAD83(FBN) at hand; that is now `grid_alternative`, with the metres;
   - beside a ballpark operation, a coarser way around it than there is, or none.
 - **Where PROJ lists no operation at all for a place,** `check` ended in an `IndexError` of pyproj. There is an answer now.
+- **The MCP server says why it refuses a question,** as with points of two and of three numbers in one call, or a point with a height in `distance_bound`. With version 2.1 or later of the MCP package a client was told only that the tool had not run.
 
 **In the MCP server** a long answer can now also leave out the address of a grid file: of one that is installed, or where the message has it.
 

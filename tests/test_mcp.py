@@ -265,8 +265,8 @@ def the_command():
 
 def talk(go, limit=120, folder=None):
     """What go(ask, hello, tools, said) returns, held with the installed command gridbound-mcp in a process of its own. ask(tool, **arguments)
-    gives an answer as data; `said` collects the texts of the answers as the client received them. The server sees no grid files, or those
-    in `folder`."""
+    gives an answer as data, or the text of a refusal; `said` collects the texts of the answers as the client received them. The server sees no
+    grid files, or those in `folder`."""
     pytest.importorskip("mcp")
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
@@ -281,7 +281,8 @@ def talk(go, limit=120, folder=None):
                 async def ask(tool, **arguments):
                     answer = await client.call_tool(tool, arguments)
                     said.append("".join(part.text for part in answer.content))
-                    return json.loads(said[-1])
+                    refused = getattr(answer, "isError", None) or getattr(answer, "is_error", None)
+                    return said[-1] if refused else json.loads(said[-1])
 
                 return await go(ask, hello, (await client.list_tools()).tools, said)
 
@@ -343,6 +344,21 @@ def test_every_tool_takes_text_with_its_quotes():
         plain = await ask("check_transformation", **pair, points=[A], tolerance=0.05)
         assert plain["groups"][0]["status"] == "grid_missing" and plain == await ask("check_transformation", **quoted, points=[A], tolerance=0.05)
     talk(go)
+
+
+def test_a_refused_question_comes_with_its_reason():
+    """Points with two and with three numbers in one call, and a tolerance of 0: check refuses both, and the client reads the sentence
+    that Python gives."""
+    asked, why = [dict(points=[A, [*A, 100.0]]), dict(points=[A], tolerance=0)], []
+    for more in asked:
+        with pytest.raises(ValueError) as refusal:
+            gb.check(31370, 3812, **more)
+        why.append(str(refusal.value))
+    assert "for every point" in why[0] and "tolerance" in why[1]
+
+    async def go(ask, hello, tools, said):
+        return [await ask("check_transformation", source_crs=31370, target_crs=3812, **more) for more in asked]
+    assert talk(go) == [f"Error executing tool check_transformation: {sentence}" for sentence in why]
 
 
 def test_conversation_with_numbers_only():

@@ -9,6 +9,7 @@ with it or, for check_transformation, on pyproj. Where there is no bound, the an
 """
 from __future__ import annotations
 
+import functools
 import inspect
 import json
 
@@ -171,8 +172,10 @@ def build_server():
     try:
         try:
             from mcp.server.mcpserver import MCPServer as Server
+            from mcp.server.mcpserver.exceptions import ToolError
         except ImportError:
             from mcp.server.fastmcp import FastMCP as Server
+            from mcp.server.fastmcp.exceptions import ToolError
     except ImportError as e:                               # the extra is not installed
         raise SystemExit('gridbound-mcp needs the MCP package: pip install "gridbound[mcp]"') from e
     try:
@@ -181,8 +184,19 @@ def build_server():
         server = Server("gridbound", instructions=INSTRUCTIONS)
         if hasattr(server, "_mcp_server"):
             server._mcp_server.version = __version__
+
+    def with_its_reason(fn):
+        """fn, whose ValueError reaches the client in the same words: from 2.1 on the MCP package passes on those of its own ToolError, and not of other exceptions."""
+        @functools.wraps(fn)
+        def tool(*args, **kwargs):
+            try:
+                return fn(*args, **kwargs)
+            except ValueError as e:
+                raise ToolError(str(e)) from e
+        return tool
+
     for fn in TOOLS:
-        server.tool(description=inspect.getdoc(fn))(fn)       # without the indentation of the code: up to Python 3.12 a docstring keeps it, and a client was sent it
+        server.tool(description=inspect.getdoc(fn))(with_its_reason(fn))       # without the indentation of the code: up to Python 3.12 a docstring keeps it, and a client was sent it
     return server
 
 

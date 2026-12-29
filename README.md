@@ -145,7 +145,7 @@ A result without a bound comes back with `bound: null` and its `reason`, and the
 
 ## Where the tests have run
 
-**Version 0.5.0,** with the grid files, on macOS, Apple silicon: 425 passed and 1 skipped with Python 3.12, 3.13 and 3.15 (PROJ 9.8.1), 424 and 1 with 3.10 and 3.11 (PROJ 9.5.1). The skipped test needs a block table that does not exist.
+**Version 0.5.0,** with the grid files, on macOS, Apple silicon: 426 passed and 1 skipped with Python 3.12, 3.13 and 3.15 (PROJ 9.8.1), 425 and 1 with 3.10 and 3.11 (PROJ 9.5.1). The skipped test needs a block table that does not exist.
 
 **Earlier versions,** with the same tables: 0.4.1 also ran on Linux, x86-64, with Python 3.10 to 3.15, and on Windows with 3.13 (both on GitHub).
 
