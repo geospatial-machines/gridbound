@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ._query import REASONS, OperationInfo, _get_index, _operation_state, available, crs_id
 
-ANY_PAIR = "works for any two horizontal systems, at your points"
+ANY_PAIR = "works for any two systems, with heights or without, at your points"
 
 
 def chosen(source_crs=None, target_crs=None) -> list[OperationInfo]:

@@ -11,6 +11,12 @@ from gridbound import check
 print(check(31370, 3812, (152287, 176569)))  # grid_missing: the file, its address, the command
 ```
 
+**Is a height converted?** The height of a GPS counts from an ellipsoid, a national one from sea level: in Belgium 42 to 46 m apart. Without the geoid file pyproj hands it on as it came, and [`check` says so](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#heights):
+
+```python
+print(check(4979, "EPSG:31370+5710", (4.35, 50.85, 100)))  # not_converted
+```
+
 **The bound,** for 100 m in Belgium:
 
 ```python
@@ -32,17 +38,17 @@ r.grid_choice   # why this grid
 r.reason        # None
 ```
 
-That is at most 1.8 mm on these 100 m in Belgium. `rate_ppm` is the largest local rate along the segment. The operation can also be given by its EPSG code, 15928.
+That is at most 1.8 mm on these 100 m in Belgium. `rate_ppm` is the largest local rate along the segment. The operation's EPSG code, 15928, does as well.
 
 ![Map of Belgium: every grid cell coloured by its largest local rate, from light blue for a small rate to dark blue for a large one](https://github.com/geospatial-machines/gridbound/raw/main/docs/maps/15928-be-ign-bd72lb72-etrs89lb08.png)
 
-The same operation over all of Belgium: the darker a cell, the larger the bound for a line through it, in parts per million (millimetres per kilometre).
+The darker a cell, the larger the bound for a line through it, in parts per million (millimetres per kilometre).
 
 *Grid: NGI/IGN Belgium. (c)2014-2016 Grid created by Nicolas SIMON. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The map shows rates computed from the grid, not the grid ([`NOTICE`](https://github.com/geospatial-machines/gridbound/blob/main/NOTICE)). [`docs/maps`](https://github.com/geospatial-machines/gridbound/tree/main/docs/maps) has 50 such maps.*
 
 ## Where the grid is at hand, use the grid
 
-If you have the national grid, apply it. It gives the exact answer, it corrects the coordinates, and it is as fast. The grids are not large either: the 24 grid files behind this release are 143 MB together, the 337 tables 21 MB.
+If you have the national grid, apply it. It gives the exact answer, it corrects the coordinates, and it is as fast. The grids are not large either: the 24 files behind this release are 143 MB, the 337 tables 21 MB.
 
 The tables help in two narrow cases:
 
@@ -118,7 +124,7 @@ gridbound rebuild --help
 
 ## MCP server
 
-`gridbound-mcp` is a small server over stdio with `check`, the list of operations and the bounds as [tools](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#the-tools-of-the-mcp-server). It holds no language model and calls none; it reads the same tables. A client that reads the usual configuration file can start it with `uvx`, which fetches the package by itself:
+`gridbound-mcp` is a small server over stdio with `check`, the list of operations and the bounds as [tools](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#the-tools-of-the-mcp-server). It holds no language model and calls none; it reads the same tables. A client with the usual configuration file can start it with `uvx`, which fetches the package:
 
 ```json
 {
@@ -133,7 +139,7 @@ gridbound rebuild --help
 
 With `pip install "gridbound[mcp]"` the command is `gridbound-mcp`, without arguments.
 
-**An example question to the client:** "A line runs from (105000, 195000) to (105100, 195000) in Belgian Lambert 72. I convert it to Lambert 2008 with BD72 to ETRS89 (2) instead of the national grid. By how much can its length differ from what the grid gives?" The client calls `distance_bound` and gets 1.784 mm, relative to `be_ign_bd72lb72_etrs89lb08.tif`.
+**An example question:** "A line runs from (105000, 195000) to (105100, 195000) in Belgian Lambert 72. By how much can its length differ with BD72 to ETRS89 (2) instead of the grid?" The client calls `distance_bound` and gets 1.784 mm.
 
 A result without a bound comes back with `bound: null` and its `reason`, and the server tells the client not to replace it by a guess.
 
@@ -146,8 +152,6 @@ A result without a bound comes back with `bound: null` and its `reason`, and the
 - **Windows, x86-64 (GitHub):** Python 3.13; 332 passed, 4 skipped
 
 3.10 and 3.11 had PROJ 9.5.1, the others 9.8.1. One skipped test needs a block table that does not exist; three check a tool for macOS and Linux.
-
-0.2.0, with the same tables, also ran on macOS with Intel code.
 
 ## Related work
 
@@ -164,7 +168,7 @@ This is research software. There is no promise of support. To report an error, o
 
 > Viktor Vindevogel (2026). *gridbound*, version 0.4.1. Geospatial Machines. https://github.com/geospatial-machines/gridbound
 
-A bound that is quoted needs its table and its grid with it: `table_version` and `relative_to`. The grids have credits of their own, in [`NOTICE`](https://github.com/geospatial-machines/gridbound/blob/main/NOTICE).
+A quoted bound needs its table and its grid: `table_version` and `relative_to`. The grids have credits of their own, in [`NOTICE`](https://github.com/geospatial-machines/gridbound/blob/main/NOTICE).
 
 ## The documents
 

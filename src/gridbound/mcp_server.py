@@ -18,10 +18,10 @@ from .cli import _result_dict
 LONGEST_ANSWER = 4000      # characters per group of points in an answer of check_transformation
 
 INSTRUCTIONS = (
-    "Start with check_transformation: for any two horizontal systems it says which operation pyproj uses at your points, whether a grid is "
-    "missing or not used, and what to do. Where PROJ can reach the grid it also gives, in metres, how far the operation in use and the one "
-    "with the grid lie apart: a comparison of two routes, not an accuracy on the ground. Where the grid is at hand, use the grid: it gives the "
-    "exact answer. If the grid cannot be used, call list_operations with the pair of systems, then distance_bound, direction_bound or "
+    "Start with check_transformation: for any two systems it says which operation pyproj uses at your points, whether a grid is missing or "
+    "not used, whether a height is converted, and what to do. Where PROJ can reach the grid it also gives, in metres, how far the operation "
+    "in use and the one with the grid lie apart: a comparison of two routes, not an accuracy on the ground. Where the grid is at hand, use the "
+    "grid: it gives the exact answer. If the grid cannot be used, call list_operations with the pair of systems, then distance_bound, direction_bound or "
     "area_bound: an upper bound on what the coarse (gridless) operation adds to a distance, a direction or an area, compared with the national "
     "grid transformation as PROJ applies it. The bound is relative to the grid, not to the ground. A result with bound null has a reason and "
     "must not be replaced by a guess. A number that is null has a reason and must not be replaced by a guess either. Coordinates are in the "
@@ -83,15 +83,15 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
     """Which operation pyproj uses from one system to the other at these points, whether a grid is missing or not
     used, what to do, and how many metres lie between that operation and the one with the grid. It describes
     `pyproj.Transformer.from_crs(source, target, always_xy=True)` with its default settings, in the environment of
-    this server; QGIS, GDAL, or other options may choose otherwise. It works for any two horizontal systems and reads
-    no table.
+    this server; QGIS, GDAL, or other options may choose otherwise. It works for any two systems but geocentric ones,
+    and reads no table.
 
-    A system is text or a number: "EPSG:31370", "31370" or 31370. `points` are [x, y] in the source system, easting
-    or longitude first. The points of a group have the same operation and the same diagnosis: `status`, the flags
-    `ballpark`, `outside_area` and `no_grid_value` (the grid file in use has no value there), the `operation` in use, the
-    `alternative` the status points at, an `advice` code, and a `message` that says it in words. `way` is Python that
-    gives another operation; it was run at these points. A stated accuracy is EPSG's figure for an operation, not
-    something measured at the points.
+    A system is text or a number: "EPSG:31370", "31370" or 31370; with heights "EPSG:31370+5710", or 4979 for a GPS.
+    `points` are [x, y] or [x, y, height] in the source system, easting or longitude first. The points of a group have
+    the same operation and the same diagnosis: `status`, the flags `ballpark`, `outside_area` and `no_grid_value` (the
+    grid file in use has no value there), the `operation` in use, the `alternative` the status points at, an `advice`
+    code, and a `message` that says it in words. `way` is Python that gives another operation; it was run at these
+    points. A stated accuracy is EPSG's figure for an operation, not something measured at the points.
 
     In metres: `position_difference_m`, per point, how far apart the two routes put it; `distance_difference_m`, from
     each point to the next, the distance by the operation in use minus that by the other route. The group says what a
@@ -99,6 +99,9 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
     the list. With a `tolerance` in metres each gets a verdict: "within", "beyond" or "not shown". They compare two
     routes, and say nothing about the ground. Without a number the verdict is "not shown", and `message` sets the stated
     accuracy against the tolerance instead.
+
+    `height`: "converted", by `height_change_m` per point, up positive; "not_converted"; "no_heights": the message
+    says what to ask with; "same_heights"; "ellipsoid_heights".
 
     A long answer is shortened: scopes and names of areas are cut, or left out; "as alternative" or "as at 0" refers to
     what stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to their

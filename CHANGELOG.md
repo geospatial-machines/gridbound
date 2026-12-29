@@ -2,6 +2,28 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
+## Not released
+
+**`check` looks at heights.** It answers for compound systems, such as EPSG:31370+5710, and for systems with three axes, such as EPSG:4979: does pyproj convert the height here, and if not, which file is missing, or with which systems should you have asked? In Brussels, from a GPS to Lambert 72 with Ostend height:
+
+```python
+r = check(4979, "EPSG:31370+5710", (4.35, 50.85, 100))
+r.groups[0].height  # "not_converted" without the Belgian geoid file, "converted" with it
+r.height_change_m   # (-42.848334,) with it
+```
+
+- **A point can have three numbers,** x, y and height, the same for all points of a call. On the command line that is `--heights`; in the MCP server a point is `[x, y]` or `[x, y, height]`.
+- **Two new fields:** `height` on a group, `height_change_m` on the result.
+- **Two new advices:** `ask_with_heights`, where one of the two systems has no heights, and `leave_the_height`, where PROJ has nothing that converts it at the place.
+- **What was refused before:** a compound system is answered now. A height system alone is still refused, and the reason says to give it together with a horizontal system. Geocentric systems are still refused.
+- A system with three axes had an answer before, about the position only. It now also says so.
+
+For two systems without heights and points with two numbers every answer is word for word that of 0.4.1. Only where PROJ lists no operation at all for the place, and 0.4.1 ended in an `IndexError` of pyproj, there is an answer now. [`docs/USE.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#heights) has a section on it.
+
+**For the tests** `tools/fetch_grids.py` fetches four geoid files more, 4 MB together.
+
+No table changed and no bound.
+
 ## 0.4.1
 
 Version of 28 December 2026.

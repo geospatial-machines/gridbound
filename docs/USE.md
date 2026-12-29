@@ -20,7 +20,7 @@ print(r)                                  # all of it in words, with the file, i
 
 On the command line that is `gridbound check 31370 3812 152287 176569`, with `--json` for the result as data. The exit status is 0 when there is a diagnosis and 1 when the answer is undetermined. Where PROJ can reach the grid, `check` also says [how many metres](#how-many-metres) lie between the two operations.
 
-**What it describes.** What `pyproj.Transformer.from_crs(source, target, always_xy=True)` does with its default settings, in this environment, at these points. QGIS, GDAL, or a Transformer built with other options may choose otherwise. It describes a choice; it does not judge the accuracy on the ground. It works for any two horizontal systems pyproj knows, reads no table of this package, downloads nothing itself, and changes no setting.
+**What it describes.** What `pyproj.Transformer.from_crs(source, target, always_xy=True)` does with its default settings, in this environment, at these points. QGIS, GDAL, or a Transformer built with other options may choose otherwise. It describes a choice; it does not judge the accuracy on the ground. It works for any two systems pyproj knows, [with heights](#heights) or without, but not for geocentric ones. It reads no table of this package, downloads nothing itself, and changes no setting.
 
 **One call, several answers.** Points can get different operations, so the result has `groups`: the points of a group have the same operation and the same diagnosis. Of more than 1,000 points a sample is asked, spread over the area, and `note` says so.
 
@@ -75,7 +75,9 @@ new = old.to_crs(4283).to_crs(7855)  # through GDA94, EPSG:4283
 
 Here `old.to_crs(7855)` in one call ends 204.86 m away from that. Each of the two steps can be checked in the same way.
 
-**Not covered:** compound systems, which carry heights; transformations that depend on time; software other than pyproj. At sea PROJ can use an operation that is stated coarser than one it lists for an offshore area, and `check` does not say so: an area of use is a box, and a box does not tell land from sea.
+**Points with a z** go through `to_crs` as well. GeoPandas hands the z to pyproj and gives back what comes out, without a warning: from EPSG:4979 to EPSG:31370+5710 a z of 100 stays 100 without the Belgian geoid file and becomes 57.152 with it; from EPSG:4326 it stays 100 in both cases. So check first, with the z: `check(old.crs, "EPSG:31370+5710", old.get_coordinates(include_z=True))`, and see [Heights](#heights).
+
+**Not covered:** geocentric systems, and height systems without a place; transformations that depend on time; software other than pyproj. At sea PROJ can use an operation that is stated coarser than one it lists for an offshore area, and `check` does not say so: an area of use is a box, and a box does not tell land from sea.
 
 ### How many metres
 
@@ -139,6 +141,54 @@ On the command line the last line about the tolerance says the same in short. Wh
 Both figures come from EPSG's own operations. It registers some from every realisation of WGS 84 to an ITRF, and from every ITRF to the realisations of ETRS89. All 34 chains of them were run, for every year from 1989 to 2030 and for pairs of points all over Europe, 10 m to 1,000 km apart. The largest differences were 1.225 m in a position, in 2030, and 0.078 mm per kilometre in a distance. The motion of the plate turns one system against the other as a whole, which moves positions and leaves distances alone. The figures are about the two systems, not about ground that moves within Europe.
 
 **Many points.** `check` asks at most 1,000. Of more, those asked have a number and the others `None`, and there are no distances, since the points asked are then not neighbours. There is no distance either between two neighbours in different groups, where the operations compared are not the same.
+
+### Heights
+
+*Not in a release yet.*
+
+"Does pyproj convert my height here? If not: which file is missing, or with which systems should I have asked?"
+
+A GPS gives a height above an ellipsoid. A national height counts from sea level, and a geoid file turns one into the other. In Belgium the two differ by 42 to 46 m. Without that file PROJ hands the height on as it came, and pyproj gives no warning.
+
+```python
+# Brussels, a height of 100 m from a GPS, to Lambert 72 with Ostend height
+r = check(4979, "EPSG:31370+5710", (4.35, 50.85, 100))
+r.groups[0].height   # "not_converted"
+r.groups[0].advice   # "install_grid": the message names the two files
+r.height_change_m    # (None,), and with the two files (-42.848334,)
+```
+
+On the command line that is `gridbound check 4979 EPSG:31370+5710 4.35 50.85 100 --heights`. In the MCP server a point is `[x, y]` or `[x, y, height]`.
+
+**The systems.** A system has heights if it is a compound one, such as EPSG:6190 or EPSG:7415, or has three axes, such as EPSG:4979. A horizontal and a height system are written together as in EPSG:31370+5710. The height is in the unit of the source system; without a third number it is 0.
+
+**What `height` says**, for each group:
+
+| `height` | When | What the rest of the answer is about |
+|---|---|---|
+| `no_heights` | at least one of the two systems has none; PROJ hands a height on | the position only. The advice is `ask_with_heights`, and the message says with which systems |
+| `same_heights` | both have the same height system; the unit or the direction may differ | the position only |
+| `ellipsoid_heights` | both count from an ellipsoid; `check` looks no further at them | the position only |
+| `converted` | two different kinds of height, and the operation in use converts | position and height together; `height_change_m` has what comes out minus what went in, in metres, up positive |
+| `not_converted` | two different kinds of height, and the operation in use does not convert | position and height together |
+
+It is `None` where heights play no part, and where the status is `undetermined`. `height_change_m` is `None` wherever the height is not converted, and not 0: a zero would read as a statement about the ground.
+
+**Where the height is not converted,** better is every operation PROJ lists for the place that does convert it, whatever its stated accuracy. A file that is missing gives `grid_missing` and `install_grid`, as for a position. Where nothing is listed, or the file has no value at the point, the advice is `leave_the_height`: do not use this height. A geoid file has edges, so converted and unconverted heights can stand side by side in one call. PROJ can also give no coordinates at all because of the height, while the position alone is fine. The advice is then `leave_the_height` too, and the message names the pair without heights that gives the position.
+
+**With which systems to ask.** EPSG:4326 has no heights. From there to each of the 460 compound systems of EPSG a height came back as it was given, with every geoid file installed as well. Ask from EPSG:4979 instead: the same system with heights above the ellipsoid. For a projected system the message names the compound systems that EPSG registers with it for the place.
+
+**The stated accuracy** of an operation between two systems without heights is about the position only, and so it is where one of the two has none. Between two different kinds of height it is one figure for position and height together. A `tolerance` is about the position and the distance, never about the height.
+
+**The position can differ too.** To a height PROJ can take another operation for x and y than without one. With the German geoid file, from EPSG:4979 to EPSG:9932 (German rail) it takes a ballpark operation for the position, 154 m off. `check` then compares with the pair without heights, says so with `avoid_ballpark`, and tells you to take x and y from EPSG:4326 to EPSG:5682 and only the height from this pair. It says so before you fetch the file. Where both operations have a stated accuracy and their results lie farther apart than the two figures together, the advice is `check_points`: `check` cannot tell which of the two holds. That was seen in the west of Alaska.
+
+**What pyproj offers against it.** Where both systems have heights, `allow_ballpark=False` makes pyproj refuse instead of handing the height on. From EPSG:4326 it does not: there is no height to convert. `only_best=True` is no such guard. PROJ 9.8.1 hands a height on from EPSG:4979 to 452 compound systems of EPSG, asked at one place each; with `only_best=True` it still did so to 109 of them, and PROJ 9.5.1 to all.
+
+**The operation for the position can change a height** that is not to be converted. PROJ 9.5.1 does so between ETRS89 and ED50, both with Ostend height: 100 m comes back as 52.265 m. The message says it, with that number.
+
+**One list it does not ask PROJ for.** For a system based on NTF (Paris), such as EPSG:27572, with EGM2008 height on one side and another height system on the other, PROJ can end the whole process while it sorts its operations, in pyproj's own `TransformerGroup` as well. That was seen with 9.8.1 and with 9.5.1. `check` says so, with the status `undetermined`. Ask with EPSG:4275 (NTF) in place of that system.
+
+**What it takes.** On one Mac a question took 0.03 to 1 second. Many points over a large area take longer, because PROJ lists its operations place by place: 1,000 points in Belgium took 0.1 seconds, over the whole USA more than a minute.
 
 ## The rounding of areas
 
@@ -322,7 +372,7 @@ Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01
 
 | Tool | What it returns |
 |---|---|
-| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); new in 0.3.0 |
+| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, whether a [height](#heights) is converted, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); new in 0.3.0 |
 | `list_operations` | the coarse operations that have a table, in three steps, below |
 | `distance_bound` | the bound for the distance between two points, in metres |
 | `direction_bound` | the bound for the direction from the first point to the second, in radians |
@@ -353,7 +403,7 @@ pip install .
 # what the tests need
 pip install ".[test,mcp]"
 
-# the grids they compare with, into ../data, where they look: 166 MB
+# the grids they compare with, into ../data, where they look: 170 MB
 python tools/fetch_grids.py ../data
 
 # without the grids, the tests that compare with PROJ are skipped

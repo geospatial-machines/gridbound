@@ -126,7 +126,7 @@ def test_nothing_found_says_what_there_is_instead():
     d = ms.list_operations(31370, 4326)
     assert d["reason"] == "no table for this pair of systems" and d["instead"]["targets_with_a_table"] == ["EPSG:3812"]
     for d in (d, ms.list_operations(4326, 31370), ms.list_operations(4326), ms.list_operations(None, 4326), ms.list_operations("nonsense")):
-        assert "operations" not in d and d["reason"] and "any two horizontal systems" in d["instead"]["check_transformation"] and [] not in d["instead"].values()
+        assert "operations" not in d and d["reason"] and "any two systems, with heights or without" in d["instead"]["check_transformation"] and [] not in d["instead"].values()
 
 
 def test_the_list_gives_the_grids_in_the_order_of_grid_order():

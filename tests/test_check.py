@@ -603,7 +603,7 @@ def test_no_points_and_points_that_are_none(only_grids):
     assert (r.groups[1].message, r.groups[1].advice, r.groups[1].operation) == ("A coordinate is not finite.", "check_points", None)
     r = check(31370, 3812, [(nan, nan)])
     assert r.status == "undetermined" and "not finite" in r.reason
-    for wrong in ((1.0, 2.0, 3.0), [(1.0, 2.0, 3.0)], [1.0], [[[1.0, 2.0]]]):
+    for wrong in ((1.0, 2.0, 3.0, 4.0), [(1.0, 2.0, 3.0, 4.0)], [1.0], [[[1.0, 2.0]]]):
         with pytest.raises(ValueError, match="points must be"):
             check(31370, 3812, wrong)
 
@@ -639,8 +639,7 @@ def test_a_system_in_every_form_pyproj_takes(only_grids):
 
 @pytest.mark.parametrize("a, b, why", [(31370, 99999, "pyproj does not know the system EPSG:99999"), ("nonsense", 3812, "does not know the system nonsense"),
                                        (4326, "IAU_2015:30100", "do not belong to the same celestial body (Earth vs Moon)"),
-                                       (7415, 4326, "ask with its horizontal part, EPSG:28992"), (4326, 5709, "system with heights"),
-                                       (4978, 4326, "geocentric system")])
+                                       (4326, 5709, "EPSG:5709 is a height system alone"), (4978, 4326, "geocentric system")])
 def test_what_cannot_be_settled_is_said(a, b, why, only_grids):
     only_grids()
     r = check(a, b, [(4.4, 50.9), (4.5, 50.9)])
@@ -1400,7 +1399,7 @@ def test_the_words_about_proj_pyproj_and_epsg(only_grids):
     read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile, _check.GridRead, _check.RelativeTo)})
     read["USE.md"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
     read["USE.md, the server"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## The tools of the MCP server")
-    for heading in ("## 0.4.1", "## 0.4.0", "## 0.3.1", "## 0.3.0"):
+    for heading in ("## Not released", "## 0.4.1", "## 0.4.0", "## 0.3.1", "## 0.3.0"):
         read[f"CHANGELOG.md, {heading}"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), heading)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     read["README.md"] = readme[:readme.index("distance_bound")]
