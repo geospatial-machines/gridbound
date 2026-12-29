@@ -642,6 +642,104 @@ def test_a_route_with_a_zero_of_nadcon_5_is_an_alternative(only_grids, tmp_path)
     assert r.position_difference_m == (pytest.approx(0.021, abs=0.0005),) and [f.name for f in g.relative_to.grids] == [TO_FBN, TO_2007] and "no value" not in g.message
 
 
+# ------------------------------------------------------------------------------- a file to fetch, and more than one file
+AGAIN, AGAIN_FOR_MORE = (f"Run check again once {they} there: a file can be without a value in part of its area." for they in ("it is", "they are"))
+
+
+def test_a_message_that_says_to_fetch_a_file_says_to_run_check_again(only_grids):
+    """Once, right behind the sentence with the command, whatever the reason to fetch it. A message without a command does not say it."""
+    only_grids()
+    asked = {k: check(a, b, at(a, lon, lat)).groups[0] for k, (lon, lat, a, b, *_) in ROWS.items()}
+    asked.update(the_way_out=one(4326, 4122, -66.375, 46.315), five_files=one(4267, 6318, *MISSOURI), two_files=check(2878, 3505, COLORADO).groups[0], no_address=one(3004, 7792, 12.5, 41.9))
+    for name, g in asked.items():
+        commands = g.message.count("`pyproj sync --file ")
+        assert g.message.count("un check again") == (commands > 0), (name, g.message)
+        if commands:
+            before, after = g.message.split(AGAIN if commands == 1 else AGAIN_FOR_MORE)
+            assert before.endswith(("and PROJ reads the parts it needs by itself. ", " (start Python again after that). ", " does not change the operation PROJ takes by default. ")), (name, before)
+            assert "pyproj sync" not in after, (name, after)
+    said = lambda *names: {asked[name].status for name in names}
+    assert said(1, "five_files") == {"grid_missing"} and said(19, "two_files") == {"grid_alternative"} and said(3) == {"grid_to_related_system"}
+    assert asked[17].ballpark and asked["the_way_out"].message.endswith(f" {AGAIN} Without that file check found no other way in this version of PROJ.")
+    assert "pyproj sync" not in asked["no_address"].message and "`pyproj sync --file" in asked["five_files"].message
+
+
+def test_with_the_network_on_it_is_said_as_well(only_grids, monkeypatch):
+    """PROJ's network is on, and the file was not read over it: then the message says how to fetch it."""
+    only_grids()
+    monkeypatch.setattr(pyproj.network, "is_network_enabled", lambda: True)
+    g = one(31370, 3812, 4.4, 50.9)
+    assert g.status == "grid_missing" and f"and start Python again; PROJ's network is on, and gave PROJ no values of it here. {AGAIN}" in g.message
+    g = one(4267, 6318, *MISSOURI)
+    assert f"and start Python again; PROJ's network is on, and gave PROJ no values of them here. {AGAIN_FOR_MORE}" in g.message
+
+
+def test_where_the_file_changes_nothing_by_default(only_grids, monkeypatch):
+    """The message then says so, and to run check again, also where it has no other sentence that does."""
+    only_grids()
+    listed = _check._Asker.listed
+    monkeypatch.setattr(_check._Asker, "listed", lambda self, box: () if box is None else listed(self, box))          # as if PROJ had it not among its own choices
+    nothing = "Installing it does not by itself change the operation PROJ takes by default"
+    assert one(31370, 3812, 4.4, 50.9).message.endswith(f" {AGAIN} {nothing}.")
+    assert one(3004, 7792, 12.5, 41.9).message.endswith(f": it has to come from the authority that issues it. {nothing}: run check again afterwards.")
+
+
+def test_a_file_outside_the_collection_pyproj_fetches_from(only_grids, monkeypatch):
+    """The message has its address and no command, so it does not say to run check again either."""
+    only_grids()
+    real = _check._Op.__init__
+
+    def elsewhere_in_the_world(self, o):
+        real(self, o)
+        self.elsewhere = True
+
+    monkeypatch.setattr(_check._Op, "__init__", elsewhere_in_the_world)
+    g = one(31370, 3812, 4.4, 50.9)
+    assert g.status == "grid_missing" and g.message.endswith(f" It is at https://cdn.proj.org/{BE}, outside the collection `pyproj sync` fetches from.")
+    assert one(31370, 4326, 4.4, 50.9).message.endswith(f", is not installed here; it is at https://cdn.proj.org/{BE}, outside the collection `pyproj sync` fetches from.")
+    two = f"https://cdn.proj.org/{TO_FBN} and https://cdn.proj.org/{TO_2007}, outside the collection `pyproj sync` fetches from."
+    assert check(2878, 3505, COLORADO).groups[0].message.endswith(f", are not installed here; they are at {two}")
+
+
+IN_THE_PLURAL = {                                            # what stands otherwise in a sentence about more than one file
+    "gap": ("{files} is at hand", "{files} are at hand"), "gap_related_to": ("{files} is at hand", "{files} are at hand"), "gap_related_from": ("{files} is at hand", "{files} are at hand"),
+    "better_is_here": ("{files} is at hand", "{files} are at hand"), "lacks_all": ("the file has", "one of the files has"), "lacks_part": ("the file end", "one of the files end"),
+    "reads_itself": ("the file it", "the files it"), "fetch": ("fetch it", "fetch them"), "fetch_network_on": ("it from {urls}|of it", "them from {urls}|of them"), "once_there": ("it is", "they are"),
+    "no_address": ("it has|issues it", "they have|issues them"), "other_address": ("It is", "They are"), "not_by_default": ("Installing it", "Installing them"), "without_it": ("that file", "those files"),
+    "missing_as_well": ("A grid is", "Grids are"), "how_to_fetch": ("fetches it", "fetch them"), "how_without_address": ("gives no address for it", "does not give an address for each of them"),
+    "how_elsewhere": ("it is", "they are"), "and_not_by_default": ("installing it", "installing them"), "its_file": ("The file|is not", "The files|are not"), "none_no_value": ("{files} gives", "one of {files} gives"),
+    "none_part_value": ("{files} gives", "one of {files} gives"), "how_fetch_or_network": ("it with", "them with"), "how_fetch_network_on": ("of it|fetches it", "of them|fetch them")}
+
+
+def test_more_than_one_file_is_said_in_the_plural():
+    """Every text that is about the files of an operation, for one file and for two. The others are the same for both."""
+    for name, text in _check.TEXTS.items():
+        want = text
+        for one_file, more in zip(*(words.split("|") for words in IN_THE_PLURAL.get(name, ("", "")))):
+            assert not one_file or want.count(one_file) == 1, (name, one_file)
+            want = want.replace(one_file, more) if one_file else want
+        assert _check._them(["a"], text) == text and _check._them(["a", "b"], text) == want, name
+    assert all(any(words in text for text in _check.TEXTS.values()) for words, _ in _check.FOR_MORE_FILES)          # and none of the pairs is there for nothing
+
+
+def test_two_files_in_a_message(only_grids, tmp_path):
+    """The route through NAD83(FBN) reads two files: both to be fetched, and then both at hand, the second without a value at this place."""
+    only_grids()
+    say = lambda: check(2878, 3505, COLORADO)
+    r, commands = say(), f"`pyproj sync --file {TO_FBN}` and `pyproj sync --file {TO_2007}`"
+    assert r.groups[0].message.endswith(f" The files of NAD83(HARN) to NAD83(FBN) (1) + NAD83(FBN) to NAD83(NSRS2007) (1), {TO_FBN} and {TO_2007}, are not installed here; {commands} "
+                                        f"fetch them (start Python again after that). {AGAIN_FOR_MORE}")
+    assert r.position_reason == (f"No number without the grids {TO_FBN} and {TO_2007}: fetch them with {commands}, or switch on PROJ's network (PROJ_NETWORK=ON).",)
+    five = one(4267, 6318, *MISSOURI)
+    assert " To fetch them from https://cdn.proj.org/us_noaa_nadcon5_nad27_nad83_1986_conus.tif and " in five.message and five.message.endswith(AGAIN_FOR_MORE)
+    noaa(tmp_path / "noaa", -107.731, 37.993, {TO_FBN: (0.0, 0.0)})
+    noaa(tmp_path / "far", *MISSOURI, {TO_2007: (-0.000642, 0.000258)})
+    r = say()
+    assert (r.status, r.groups[0].advice) == ("no_grid_known", "none")
+    assert r.groups[0].message.endswith(f", stated at 0.1 m in total, is registered for this place and the grids {TO_FBN} and {TO_2007} are at hand, but one of the files has no value here.")
+    assert r.position_reason == (f"One of the grids {TO_FBN} and {TO_2007} gives no value here.",)
+
+
 # ------------------------------------------------------------------------------------------------ points and systems
 def test_no_points_and_points_that_are_none(only_grids):
     only_grids()
@@ -653,9 +751,14 @@ def test_no_points_and_points_that_are_none(only_grids):
     assert (r.groups[1].message, r.groups[1].advice, r.groups[1].operation) == ("A coordinate is not finite.", "check_points", None)
     r = check(31370, 3812, [(nan, nan)])
     assert r.status == "undetermined" and "not finite" in r.reason
-    for wrong in ((1.0, 2.0, 3.0, 4.0), [(1.0, 2.0, 3.0, 4.0)], [1.0], [[[1.0, 2.0]]]):
-        with pytest.raises(ValueError, match="points must be"):
+    mixed = [(1.0, 2.0), (1.0, 2.0, 3.0)]                    # points with two numbers and with three in one call
+    rows = np.empty(2, dtype=object)
+    rows[:] = mixed
+    for wrong in ((1.0, 2.0, 3.0, 4.0), [(1.0, 2.0, 3.0, 4.0)], [1.0], [[[1.0, 2.0]]], mixed, rows, [np.array(p) for p in mixed], [(1.0, 2.0), 3.0]):
+        with pytest.raises(ValueError, match="^points must be .* with heights x, y and height, for every point$"):
             check(31370, 3812, wrong)
+    with pytest.raises(ValueError, match="could not convert string to float"):                # what else numpy has to say stays as it is
+        check(31370, 3812, ("152287", "176568 m"))
 
 
 def test_a_large_input_is_sampled_and_the_result_says_so(only_grids):
@@ -1264,7 +1367,7 @@ def test_the_message_for_belgium_to_wgs_84(only_grids):
               "distance to a true WGS 84 position.")
     only_grids()
     assert one(31370, 4326, 4.4, 50.9).message == (diagnosis + " The file of BD72 to ETRS89 (3), be_ign_bd72lb72_etrs89lb08.tif, is not installed here; "
-                                                   "`pyproj sync --file be_ign_bd72lb72_etrs89lb08.tif` fetches it (start Python again after that).")
+                                                   "`pyproj sync --file be_ign_bd72lb72_etrs89lb08.tif` fetches it (start Python again after that). " + AGAIN)
     only_grids(BE)
     assert one(31370, 4326, 4.4, 50.9).message == diagnosis + metres
     points = [at(31370, 4.4, 50.9), at(31370, *east(4313, 4.4, 50.9))]

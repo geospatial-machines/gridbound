@@ -20,7 +20,11 @@ r.height_change_m   # (-42.848334,) with it
 
 [`docs/USE.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#heights) has a section on it.
 
-**For two systems without heights and points with two numbers** one thing differs from 0.4.1: NADCON 5, the first repair below. Every other status, advice, number and field is the same, and every word.
+**For two systems without heights and points with two numbers** three things differ from 0.4.1. Every other status, advice, number and field is the same.
+
+- **The sentence:** a message that says to fetch a file also says "Run check again once it is there: a file can be without a value in part of its area."
+- **The plural,** for more than one file: "fetch them", "are at hand", "one of the files has no value here".
+- **NADCON 5,** the first repair below.
 
 **Repaired:**
 
@@ -29,6 +33,8 @@ r.height_change_m   # (-42.848334,) with it
   - `no_grid_known` between NAD83(HARN) and NAD83(NSRS2007), with the route through NAD83(FBN) at hand; that is now `grid_alternative`, with the metres;
   - beside a ballpark operation, a coarser way around it than there is, or none.
 - **Where PROJ lists no operation at all for a place,** `check` ended in an `IndexError` of pyproj. There is an answer now.
+
+**In the MCP server** a long answer can now also leave out the address of a grid file: of one that is installed, or where the message has it.
 
 **For the tests** `tools/fetch_grids.py` fetches four geoid files more, 4 MB together.
 

@@ -103,9 +103,9 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
     `height`: "converted", by `height_change_m` per point, up positive; "not_converted"; "no_heights": the message
     says what to ask with; "same_heights"; "ellipsoid_heights".
 
-    A long answer is shortened: scopes and names of areas are cut, or left out; "as alternative" or "as at 0" refers to
-    what stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to their
-    first entries, while `points_given` and `points_in_group` say how many there are."""
+    A long answer is shortened: scopes and names of areas are cut, or left out, as is a `url` not needed; "as alternative" or "as at 0"
+    refers to what stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to
+    their first entries, while `points_given` and `points_in_group` say how many there are."""
     from pyproj import datadir
 
     from ._check import check
@@ -123,7 +123,7 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
 
 def _said_once(d: dict, leave_out=()) -> None:
     """Takes out of an answer of check what stands in it elsewhere, what is null in an operation or a grid file, and the fields
-    of an operation named in `leave_out`."""
+    of an operation named in `leave_out`; with those also the address of a grid file that is here, or that the message has."""
     for k in ("position_reason", "distance_reason"):
         first = {}
         d[k] = [why if why is None or first.setdefault(why, i) == i else f"as at {first[why]}" for i, why in enumerate(d[k])] if any(d[k]) else []
@@ -137,6 +137,9 @@ def _said_once(d: dict, leave_out=()) -> None:
             for field in fields:
                 if entry[field] is None or field in leave_out:
                     del entry[field]
+        for f in (f for op in (g["operation"], alt, gives) if op and leave_out for f in op["grids"]):
+            if f["installed"] or (f["url"] and f["url"] in g["message"]):
+                del f["url"]
 
 
 def _answer(source_crs, target_crs, r) -> dict:

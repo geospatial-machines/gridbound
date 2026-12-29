@@ -20,7 +20,7 @@ from gridbound import mcp_server as ms
 from gridbound.cli import main
 
 from conftest import GRID_DIR, have_grid
-from test_check import AT, BE, BEFORE_9_8, EMPTY, FORBIDDEN, LOOK, NL, ROOT, elsewhere, section
+from test_check import AGAIN, AGAIN_FOR_MORE, AT, BE, BEFORE_9_8, EMPTY, FORBIDDEN, LOOK, NL, ROOT, elsewhere, section
 
 HBG, NAP, GCG, SWEN = "be_ign_hBG18.tif", "nl_nsgi_nlgeo2018.tif", "de_bkg_gcg2016.tif", "se_lantmateriet_SWEN17_RH2000.tif"
 LAMBERT, UTM32 = "EPSG:31370+5710", "EPSG:25832+7837"                      # with Ostend height, with DHHN2016 height
@@ -106,6 +106,7 @@ def test_row_without_files(k, only_grids):
     if files:
         assert all(not f.installed and f.url == f"https://cdn.proj.org/{f.name}" and f"`pyproj sync --file {f.name}`" in g.message for f in g.alternative.grids)
         assert g.alternative.accuracy_m == (stated and pytest.approx(stated)) and f"To fetch {'them' if len(files) > 1 else 'it'} from " in g.message
+        assert g.message.count(f" and PROJ reads the parts it needs by itself. {AGAIN_FOR_MORE if len(files) > 1 else AGAIN}") == g.message.count("un check again") == 1
 
 
 @pytest.mark.parametrize("k", WITH_FILES)
@@ -264,7 +265,7 @@ def test_the_file_for_the_position_has_no_value_and_the_height_is_not_converted(
     files = ["at_bev_GV_Hoehengrid_V1.tif"] if BEFORE_9_8 else ["at_bev_GEOID_GRS80_Oesterreich.tif", "at_bev_GV_Hoehengrid_V1.tif"]
     commands = " and ".join(f"`pyproj sync --file {f}`" for f in files)
     assert f"{'A grid is' if BEFORE_9_8 else 'Grids are'} missing as well: {' and '.join(files)}, for " in g.message
-    assert g.message.endswith(f"; {commands} {'fetches it' if BEFORE_9_8 else 'fetch them'} (start Python again after that).")
+    assert g.message.endswith(f"; {commands} {'fetches it' if BEFORE_9_8 else 'fetch them'} (start Python again after that). {AGAIN if BEFORE_9_8 else AGAIN_FOR_MORE}")
     r, g = one("EPSG:4312+5778", "EPSG:4258+5613", p)
     assert (g.status, g.height, g.advice, g.no_grid_value, g.alternative, r.height_change_m) == ("grid_used", "not_converted", "check_points", True, None, (None,))
     assert g.message.endswith("PROJ lists no operation for this place that converts the height. Do not use this height as RH2000 height.")
@@ -312,7 +313,7 @@ def test_where_nothing_is_listed(only_grids):
 
 
 def test_a_better_operation_whose_file_cannot_be_had_sets_no_status(only_grids, monkeypatch):
-    """PROJ lists a Belgian and a Dutch model of EVRF2019 between Ostend height and NAP height, and gives no address for their files. Here they are stated better than
+    """PROJ lists a Belgian and a Dutch operation through EVRF2019 between Ostend height and NAP height, and gives no address for their files. Here they are stated better than
     the operation in use: that changes the sentence, and not the status. Where the height is not converted such a file is the last to be named."""
     only_grids(BE, HBG, NL, NAP)
     a, b, lon, lat, *_ = ROWS[16]
@@ -511,8 +512,8 @@ def test_what_is_refused_or_not_settled_is_said(a, b, why, only_grids):
 
 
 def test_proj_is_not_asked_where_it_can_end_the_process(only_grids, monkeypatch):
-    """From NTF (Paris) with EGM2008 height to a national height, or back: pyproj 3.8.0 ends there without a word, over TransformerGroup("EPSG:27572+3855", "EPSG:27572+5720").
-    So that list is never asked for; with NTF itself, which counts from Greenwich, it is, and so is every other height with NTF (Paris)."""
+    """From NTF (Paris) with EGM2008 height to a national height, or back: on a Mac pyproj 3.8.0 ends there without a word, over TransformerGroup("EPSG:27572+3855", "EPSG:27572+5720").
+    So that list is never asked for, on a Mac or elsewhere; with NTF itself, which counts from Greenwich, it is, and so is every other height with NTF (Paris)."""
     only_grids()
     asked = []
 
@@ -527,7 +528,7 @@ def test_proj_is_not_asked_where_it_can_end_the_process(only_grids, monkeypatch)
                     ("EPSG:4807+3855", "EPSG:4258+5710", (0.0, 54.0, height)), ("EPSG:4258+5710", "EPSG:27561+3855", (3.0, 50.5, height))):
         r = check(a, b, p)
         assert (r.status, r.height_change_m, r.groups[0].advice, asked) == ("undetermined", (None,), "none", [])
-        assert r.reason.startswith("check does not ask PROJ for its list of operations here") and "EPSG:4275 (NTF)" in r.groups[0].message
+        assert r.reason.startswith("check does not ask PROJ for its list of operations here") and "PROJ was seen on a Mac to end the whole process" in r.reason and "EPSG:4275 (NTF)" in r.groups[0].message
     for a, b, p in (("EPSG:4275+3855", "EPSG:4275+5720", (2.35, 48.85, height)), (4979, 7421, (2.35, 48.85, height)), ("EPSG:27572+3855", 4979, (*paris, height)),
                     ("EPSG:27572+3855", "EPSG:2154+3855", (*paris, height))):
         asked.clear()
@@ -540,7 +541,7 @@ def test_points_with_two_numbers_or_three(only_grids):
         assert check(4979, LAMBERT, good).groups[0].height == "not_converted"
     assert check(4979, LAMBERT, (4.35, 50.85)).groups == check(4979, LAMBERT, (4.35, 50.85, 0.0)).groups
     for wrong in ((4.35, 50.85, 100.0, 2028.0), [(4.35, 50.85), (4.35, 50.85, 100.0)], [[1.0]]):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="points must be one pair of coordinates, or a list of pairs"):
             check(4979, LAMBERT, wrong)
     r = check(4979, LAMBERT, (4.35, 50.85, math.nan))
     assert (r.status, r.groups[0].message, r.groups[0].advice, r.height_change_m) == ("undetermined", "A coordinate is not finite.", "check_points", (None,))

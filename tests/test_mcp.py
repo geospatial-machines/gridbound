@@ -206,6 +206,24 @@ def test_an_answer_stays_short(only_grids):
             assert len(d["position_difference_m"]) >= {1: 1, 10: 2, 1200: 0}[n], (name, n)
 
 
+def test_an_address_gives_way_where_nobody_misses_it(only_grids):
+    """The last thing a long answer leaves out is the address of a file: of one that is installed, or where the message has it. From Ostend height to the Dutch one four files are missing."""
+    from test_check import at
+    only_grids()
+    x, y = at(31370, 5.3, 51.4)
+    points = [[x + 0.01 * i, y, 100.0] for i in range(1200)]
+    d = ms.check_transformation("EPSG:31370+5710", "EPSG:28992+5709", points, tolerance=0.05)
+    [g] = d["groups"]
+    files = [f for op in (g["operation"], g["alternative"]) for f in op["grids"]]
+    assert len(files) == 4 and len(json.dumps(d, indent=2)) < 4000 and all("url" not in f and not f["installed"] and f"https://cdn.proj.org/{f['name']}" in g["message"] for f in files)
+    d = ms.check_transformation("EPSG:31370+5710", "EPSG:28992+5709", points[:1])               # one point: there is room for them
+    assert all(f["url"] == f"https://cdn.proj.org/{f['name']}" for f in d["groups"][0]["alternative"]["grids"])
+    answer = dict(position_reason=[], distance_reason=[], groups=[dict(message="A message.", way_gives=None, relative_to=None, operation=None, alternative=dict(
+        name="A", source_crs=None, target_crs=None, scope="", area="", grids=[dict(name=n, installed=here, url=url) for n, here, url in (("a", True, "u/a"), ("b", False, "u/b"), ("c", False, None))]))])
+    ms._said_once(answer, leave_out=("scope", "area"))
+    assert [f.get("url", "gone") for f in answer["groups"][0]["alternative"]["grids"]] == ["gone", "u/b", None]                    # b: the message does not have it; c: PROJ gives none
+
+
 def test_what_a_long_answer_refers_to(only_grids):
     """Nothing is lost where a long answer says "as alternative" or "as at 0": what it refers to stands in it."""
     from test_check import at

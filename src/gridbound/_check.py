@@ -78,9 +78,11 @@ TEXTS = {
     "fetch": "To fetch it from {urls}, run {commands} and start Python again; or switch on PROJ's network (PROJ_NETWORK=ON), and PROJ reads "
              "the parts it needs by itself.",
     "fetch_network_on": "To fetch it from {urls}, run {commands} and start Python again; PROJ's network is on, and gave PROJ no values of it here.",
+    "once_there": "Run check again once it is there: a file can be without a value in part of its area.",       # behind every sentence that says to fetch a file
     "no_address": "PROJ gives no address for {files}: it has to come from the authority that issues it.",
     "other_address": "It is at {urls}, outside the collection `pyproj sync` fetches from.",
-    "not_by_default": "Installing it does not by itself change the operation PROJ takes by default: run check again afterwards.",
+    "not_by_default": "Installing it does not by itself change the operation PROJ takes by default{so}.",
+    "so_run_again": ": run check again afterwards",          # where the message has not said it yet
     # name_the_operation, avoid_ballpark
     "better_is_here": "For this place it also lists {alt}, {alt_stated}{for_area}, and {files} is at hand.",
     "way": "{way} gives it at {points}.",
@@ -135,7 +137,7 @@ TEXTS = {
     "geocentric": "{system} is a geocentric system, with three coordinates to a point, and check takes x and y, with a height or without",
     "no_transformer": "pyproj makes no Transformer between these two systems{why}",
     "not_asked": "check does not ask PROJ for its list of operations here: for a system based on NTF (Paris), with EGM2008 height on one side and another height system "
-                 "on the other, PROJ can end the whole process over that list. Ask with EPSG:4275 (NTF) in place of that system: the same datum, counted from Greenwich",
+                 "on the other, PROJ was seen on a Mac to end the whole process over that list. Ask with EPSG:4275 (NTF) in place of that system: the same datum, counted from Greenwich",
     "no_coordinates": "PROJ gives no coordinates at {points}{why}",
     "why_network": ": its network is on, and it got no answer from the server that holds the grids",
     "why_only_best": ": with the settings here (only_best) it takes only the best operation it knows, and that one needs {files}, not installed here",
@@ -177,7 +179,6 @@ TEXTS = {
     "without_a_file": "without a file",
     "none_converts": "For this place it lists no operation that converts it.",
     "gap_converts": "{alt}, {alt_stated}, would convert it, with {files} at hand, but {lack}.",
-    "lacks_one": "one of the files has no value here",
     "do_not_use": "Do not use this height as {height}.",
     "nothing_converts": "PROJ lists no operation for this place that converts the height.",
     "nothing_converts_without_it": "PROJ lists no operation for this place that converts the height without this grid.",
@@ -268,6 +269,12 @@ TEXTS = {
     "none_other_group": "The two points are in different groups: the operations compared are not the same at both.",
     "none_at_one": "There is no number at one of the two points, or at both.",
 }
+# The same words where a sentence is about more than one file. A test reads them all.
+FOR_MORE_FILES = (("etch it ", "etch them "), ("fetches it", "fetch them"), ("values of it ", "values of them "), ("once it is there", "once they are there"), ("nstalling it ", "nstalling them "),
+                  ("A grid is missing", "Grids are missing"), ("It is at ", "They are at "), ("it is at ", "they are at "), ("{files} is at hand", "{files} are at hand"),
+                  ("The file of {alt}, {files}, is not", "The files of {alt}, {files}, are not"), ("the parts of the file ", "the parts of the files "), ("Without that file ", "Without those files "),
+                  ("the file has no value", "one of the files has no value"), ("the values of the file end", "the values of one of the files end"), ("{files} gives no", "one of {files} gives no"),
+                  ("PROJ gives no address for it", "PROJ does not give an address for each of them"), ("it has to come from the authority that issues it", "they have to come from the authority that issues them"))
 
 
 # ----------------------------------------------------------------------------------------------- the result
@@ -624,13 +631,19 @@ CODE = re.compile(r"\w+:[\w.]+(\+(\w+:)?[\w.]+)?")             # EPSG:31370, and
 
 def _points(points) -> np.ndarray:
     """The points as rows of two numbers, or of three with a height."""
-    a = np.asarray(points, dtype=float)
+    none = ValueError("points must be one pair of coordinates, or a list of pairs: x first (easting or longitude), then y; with heights x, y and height, for every point")
+    try:
+        a = np.asarray(points, dtype=float)
+    except ValueError as e:
+        if "sequence" in str(e):                             # two numbers for one point and three for another: numpy speaks of "an array element with a sequence"
+            raise none from None
+        raise
     if a.size == 0:
         return np.empty((0, 2))
     if a.ndim == 1 and len(a) in (2, 3):
         a = a[None]
     if a.ndim != 2 or a.shape[1] not in (2, 3):
-        raise ValueError("points must be one pair of coordinates, or a list of pairs: x first (easting or longitude), then y; with heights x, y and height, for every point")
+        raise none
     return a
 
 
@@ -673,8 +686,8 @@ def _kind_of_heights(systems, given) -> str | None:
 
 def _ends_the_process(systems, parts) -> bool:
     """Whether PROJ must not be asked for its list of operations. It puts "NTF (Paris) to NTF (1)" before "(2)", against the order by name it goes by
-    otherwise. So its order can go round in a circle, and in a long list the sort then reads beyond the end. Seen with 9.5.1 and 9.8.1, and only between
-    EGM2008 height and a national one, whose lists are long."""
+    otherwise. So its order can go round in a circle, and in a long list the sort then reads beyond the end. Seen on a Mac, with 9.5.1 and 9.8.1, and only
+    between EGM2008 height and a national one, whose lists are long."""
     heights = [_height_system(crs) for crs in systems]
     return (all(part.is_vertical for part in heights) and "EGM2008 geoid" in map(_zero, heights)
             and any(_is(part, "EPSG:4807") or _is_based_on(part, "EPSG:4807") for part in parts))
@@ -1199,22 +1212,23 @@ def _area_named(name) -> str:
     return text if text.endswith(" ...") else text.rstrip(".")
 
 
-def _them(asker, files, sentence) -> str:
-    """A sentence on missing files, for more than one: a height mostly needs two. Without heights it stays as it was."""
-    if asker.heights and len(files) > 1:
-        for one, more in (("etch it ", "etch them "), ("fetches it ", "fetch them "), ("A grid is missing", "Grids are missing"), ("installing it ", "installing them "),
-                          ("; it is at ", "; they are at "), ("It is at ", "They are at "), ("PROJ gives no address for it", "PROJ does not give an address for each of them"),
-                          ("it has to come from the authority that issues it", "they have to come from the authority that issues them")):
-            sentence = sentence.replace(one, more)
-    return sentence
+def _them(files, text) -> str:
+    """One of TEXTS on these files, before its blanks are filled in: in the plural for more than one."""
+    if len(files) > 1:
+        for one, more in FOR_MORE_FILES:
+            text = text.replace(one, more)
+    return text
 
 
 def _how(op: _Op) -> str:
-    if any(g.url is None for g in op.missing):
-        return TEXTS["how_without_address"]
-    if op.elsewhere:
-        return TEXTS["how_elsewhere"].format(urls=_urls(op.missing))
-    return TEXTS["how_to_fetch"].format(commands=_commands(op.missing))
+    """How to get the missing files of an operation, as part of a sentence."""
+    how = TEXTS["how_without_address" if op.without_address else "how_elsewhere" if op.elsewhere else "how_to_fetch"]
+    return _them(op.missing, how).format(urls="" if op.without_address else _urls(op.missing), commands=_commands(op.missing))
+
+
+def _again(op: _Op) -> list:
+    """What stands behind a sentence that says to fetch the missing files of an operation."""
+    return [] if op.without_address or op.elsewhere else [_them(op.missing, TEXTS["once_there"])]
 
 
 def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) -> tuple:
@@ -1235,13 +1249,14 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
 
     if used.ballpark and not asker.heights:
         if way is None and v.status == "grid_missing" and default(v.alternative):          # the missing grid is the way
-            return "avoid_ballpark", [T["uses_ballpark"].format(**say), T["grid_is_the_way"].format(**{**say, "files": _files(alt.missing), "fetch": ": " + _how(alt)}), T["without_it"]]
+            return "avoid_ballpark", [T["uses_ballpark"].format(**say), T["grid_is_the_way"].format(**{**say, "files": _files(alt.missing), "fetch": ": " + _how(alt)}), *_again(alt),
+                                      _them(alt.missing, T["without_it"])]
         s = [T["uses_ballpark"].format(**say), T["no_way" if way is None else "two_steps_give" if two else "way_gives"].format(**say)]
         if v.status == "grid_to_related_system":
             entry, side, _ = asker.related
             s.append(T["related_to" if side == "target" else "related_from"].format(**{**say, **entry}))
         lacking = v.missing or (v.alternative if v.status == "grid_missing" else None)
-        return "avoid_ballpark", s + ([_missing_too(asker, lacking.op, "" if default(lacking) else T["and_not_by_default"])] if lacking else [])
+        return "avoid_ballpark", s + (_missing_too(lacking.op, "" if default(lacking) else T["and_not_by_default"]) if lacking else [])
 
     if v.lacks is not None:
         file, ends = v.lacks
@@ -1249,33 +1264,34 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         say.update(file=" " + file if len(used.grids) > 1 else "", of_area="" if used.box in (None, (-180.0, -90.0, 180.0, 90.0)) else f" ({_area(used)})")
         s = [T["uses_grid"].format(**say), *more] + [T[k].format(**say) for k in ("part_value" if ends else "no_value", "elsewhere_many" if len(idx) > 1 else "elsewhere_one")]
         if v.missing:                                        # a height, and a file for it is missing besides
-            return "check_points", s + [_missing_too(asker, v.missing.op, "" if default(v.missing) else T["and_not_by_default"])]
+            return "check_points", s + _missing_too(v.missing.op, "" if default(v.missing) else T["and_not_by_default"])
         if lost and alt is None:
             return "check_points", s + [T["nothing_converts"], T["do_not_use"].format(height=_heights_named(asker.target, inside=True))]
         return "check_points", s + [T["without_this_grid" if alt else "nothing_converts_without_it" if asker.heights else "nothing_without_it"].format(**say)]
 
     if v.status == "better_installed":
         here = T["with_files_here" if alt.grids else "without_a_file"].format(files=_files(alt.grids))
-        s = [T["uses"].format(**say), *more, T["converts_is_here" if lost else "better_is_here"].format(**{**say, "files": _files(alt.grids), "with_files_here": here})]
+        s = [T["uses"].format(**say), *more, _them(alt.grids, T["converts_is_here" if lost else "better_is_here"]).format(**{**say, "files": _files(alt.grids), "with_files_here": here})]
         if not used.ballpark:
             s.append(T["no_way" if way is None else "two_steps_give" if two else "way" if way.gives.key == alt.key else "way_gives"].format(**say))
-        return "name_the_operation", s + ([_missing_too(asker, v.missing.op)] if v.missing else [])
+        return "name_the_operation", s + (_missing_too(v.missing.op) if v.missing else [])
 
     if v.status == "grid_missing":
         need = alt.missing
         s = [T["uses"].format(**say), *more, T["converts_needs" if lost else "better_needs"].format(**{**say, "files": _files(need)})]
-        if any(g.url is None for g in need):
+        again = _again(alt)
+        if alt.without_address:
             nowhere = [g for g in need if g.url is None]
-            s.append(_them(asker, nowhere, T["no_address"].format(files=_files(nowhere))))
+            s.append(_them(nowhere, T["no_address"]).format(files=_files(nowhere)))
         else:
-            s.append(_them(asker, need, T["other_address" if alt.elsewhere else "fetch_network_on" if network else "fetch"].format(urls=_urls(need), commands=_commands(need))))
-        return "install_grid", s + ([] if default(v.alternative) else [T["not_by_default"]])
+            s.append(_them(need, T["other_address" if alt.elsewhere else "fetch_network_on" if network else "fetch"]).format(urls=_urls(need), commands=_commands(need)))
+        return "install_grid", s + again + ([] if default(v.alternative) else [_them(need, T["not_by_default"]).format(so="" if again else T["so_run_again"])])
 
     if v.status == "grid_alternative":
         one = used.scope is not None and used.scope == alt.scope
         scope, alt_scope = (_short(o.scope or T["no_scope"], 3 * LONGEST) for o in (used, alt))
         s = [T["one_scope" if one else "scopes"].format(**say, scope=scope, alt_scope=alt_scope), *([T["outside_too_named"].format(**say)] if outside else [])]
-        return "choose_by_scope", s + ([T["its_file"].format(alt=alt.named(), files=_names(alt.missing), how=_how(alt))] if alt.missing else [])
+        return "choose_by_scope", s + _its_file(alt)
 
     if v.status == "grid_to_related_system":
         entry, side, _ = asker.related
@@ -1287,7 +1303,7 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         s = [T["uses_registered" if used.authority else "uses"].format(**say), *more]
         s += [T[k].format(**say) for k in (f"related_none_{way_round}", f"related_{way_round}", "related_ground",
                                            f"related_use_{way_round}" + ("_projected" if system.is_projected else ""))]
-        return "use_related_system", s + ([T["its_file"].format(alt=alt.named(), files=_names(alt.missing), how=_how(alt))] if alt.missing else [])
+        return "use_related_system", s + _its_file(alt)
 
     if outside:
         say["first"] = _where(asker, idx)
@@ -1296,8 +1312,7 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         if not lost:
             return "check_points", more
     if lost:                                                 # nothing converts the height at this place
-        no = [T["none_converts"]] if v.gap is None else [T["gap_converts"].format(alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=T[
-            "lacks_part" if v.gap_ends else "lacks_one" if len(v.gap.op.grids) > 1 else "lacks_all"])]
+        no = [T["none_converts"]] if v.gap is None else [T["gap_converts"].format(alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=_lack(v))]
         return "leave_the_height", (more or [T["uses"].format(**say)]) + [_capital(t) for t in no] + [T["do_not_use"].format(height=_heights_named(asker.target, inside=True))]
     if v.status == "no_datum_change":
         return "none", [T["no_datum_change"]]
@@ -1306,11 +1321,16 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         s[-1] = T["none_better_to_fetch"]
     if v.gap is not None:
         entry = {} if v.gap.side is None else asker.related[0]
-        s[-1] = T["gap" if v.gap.side is None else "gap_related_to" if v.gap.side == "target" else "gap_related_from"].format(
-            **entry, alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=T["lacks_part" if v.gap_ends else "lacks_all"])
-    if any(g.read_by_proj for g in used.grids):
-        s.insert(1, T["reads_itself"])
+        s[-1] = _them(v.gap.op.grids, T["gap" if v.gap.side is None else "gap_related_to" if v.gap.side == "target" else "gap_related_from"]).format(
+            **entry, alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=_lack(v))
+    if read := [g for g in used.grids if g.read_by_proj]:
+        s.insert(1, _them(read, T["reads_itself"]))
     return "none", s
+
+
+def _lack(v: _Verdict) -> str:
+    """What the files of an operation that is at hand lack at the point."""
+    return _them(v.gap.op.grids, TEXTS["lacks_part" if v.gap_ends else "lacks_all"])
 
 
 def _with_the_place(asker, g, idx):
@@ -1380,8 +1400,14 @@ def _capital(sentence) -> str:
     return sentence[0].upper() + sentence[1:]
 
 
-def _missing_too(asker, op: _Op, more="") -> str:
-    return _them(asker, op.missing, TEXTS["missing_as_well"].format(files=_names(op.missing), alt=op.named(), alt_stated=op.stated(), how=_how(op) + more))
+def _missing_too(op: _Op, more="") -> list:
+    """The sentences on an operation whose files are missing, beside what the message is about."""
+    return [_them(op.missing, TEXTS["missing_as_well"]).format(files=_names(op.missing), alt=op.named(), alt_stated=op.stated(), how=_how(op) + _them(op.missing, more)), *_again(op)]
+
+
+def _its_file(op: _Op) -> list:
+    """The sentences on the files of the alternative, where one is missing."""
+    return [_them(op.missing, TEXTS["its_file"]).format(alt=op.named(), files=_names(op.missing), how=_how(op)), *_again(op)] if op.missing else []
 
 
 def _names(grids) -> str:
@@ -1618,8 +1644,8 @@ def _route(asker, used: _Op, v: _Verdict, way, network) -> _Route:
         return _Route(none=_no_value(v.gap.op.grids, v.gap_ends))
     if alt is not None:
         lost = alt.op.missing
-        how = (_how(alt.op) if alt.op.elsewhere or any(g.url is None for g in lost)
-               else _them(asker, lost, T["how_fetch_network_on" if network else "how_fetch_or_network"].format(commands=_commands(lost))))
+        how = (_how(alt.op) if alt.op.elsewhere or alt.op.without_address
+               else _them(lost, T["how_fetch_network_on" if network else "how_fetch_or_network"]).format(commands=_commands(lost)))
         return _Route(none=T["none_not_at_hand"].format(files=_files(lost), how=how))
     return _Route(none=T["none_known"])
 
@@ -1658,8 +1684,7 @@ def _beside_route(asker, idx) -> _Route:
 
 
 def _no_value(grids, ends=False) -> str:
-    text = TEXTS["none_part_value" if ends else "none_no_value"].format(files=_files(grids) if grids else "the other route")
-    return text[0].upper() + text[1:]
+    return _capital(_them(grids, TEXTS["none_part_value" if ends else "none_no_value"]).format(files=_files(grids) if grids else "the other route"))
 
 
 def _groups(asker, default, unsettled, network) -> list:
