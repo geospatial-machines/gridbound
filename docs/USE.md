@@ -144,7 +144,7 @@ Both figures come from EPSG's own operations. It registers some from every reali
 
 ### Heights
 
-*Not in a release yet.*
+*New in 0.5.0.*
 
 "Does pyproj convert my height here? If not: which file is missing, or with which systems should I have asked?"
 

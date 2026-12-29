@@ -2,7 +2,9 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
-## Not released
+## 0.5.0
+
+Not published yet.
 
 **`check` looks at heights.** It answers for compound systems, such as EPSG:31370+5710, and for systems with three axes, such as EPSG:4979: does pyproj convert the height here, and if not, which file is missing, or with which systems should you have asked? In Brussels, from a GPS to Lambert 72 with Ostend height:
 
