@@ -3,6 +3,7 @@
     gridbound check 31370 3812 152287 176569
     gridbound check 28355 7855 320422 5813290 321422 5813290 --tolerance 0.02
     gridbound check 4979 EPSG:31370+5710 4.35 50.85 100 --heights
+    gridbound check 9990 3812 4.35 50.85 --epoch 2026.99
     gridbound bound 31370 3812 "BD72 to ETRS89 (2)" 105000 195000 105100 195000
     gridbound bound 31370 3812 15928 105000 195000 105100 195000 --direction
     gridbound area  31370 3812 15928 105000 195000 105100 195000 105100 195100 105000 195100
@@ -11,7 +12,7 @@
 
 Coordinates are in the source system, easting first. Where there is no bound, no number is printed: the
 reason is, and the exit status is 1. `check` ends with 0 where it has a diagnosis, and with 1 where the answer is
-undetermined. With --heights its coordinates are x, y and height for every point.
+undetermined. With --heights its coordinates are x, y and height for every point; --epoch is the date they hold for.
 """
 from __future__ import annotations
 
@@ -92,6 +93,8 @@ def main(argv=None) -> int:
     p.add_argument("coordinates", nargs="+", type=float, metavar="X Y", help="x and y of each point in the source system: easting or longitude first; with --heights x, y and height")
     p.add_argument("--heights", action="store_true", help="every point has a height, in the unit of the source system: the coordinates are x y height x y height ...")
     p.add_argument("--tolerance", type=float, help="in metres: also say whether the differences are within this, beyond it, or neither shown")
+    p.add_argument("--epoch", type=float, help="the date the coordinates hold for, as a rule that of the measurement: one for all points, a year with decimals, as in 2026.99. "
+                   "It counts where a system moves with the ground, such as an ITRF")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
     for name, text in (("bound", "the bound for the distance (or direction) between two points"), ("area", "the bound for the area of a polygon")):
         p = sub.add_parser(name, help=text)
@@ -123,8 +126,8 @@ def main(argv=None) -> int:
             ap.error("with --heights check takes x y height for every point" if a.heights else "check takes the points as x y pairs; with heights, add --heights")
         from ._check import UNDETERMINED, check
         try:
-            r = check(_crs(a.source_crs), _crs(a.target_crs), list(zip(*(a.coordinates[k::n] for k in range(n)))), a.tolerance)
-        except ValueError as e:                             # a tolerance that is none
+            r = check(_crs(a.source_crs), _crs(a.target_crs), list(zip(*(a.coordinates[k::n] for k in range(n)))), a.tolerance, a.epoch)
+        except ValueError as e:                             # a tolerance or a date that is none
             ap.error(str(e))
         print(json.dumps(r.as_dict(), indent=1) if a.json else r)
         return 1 if r.status == UNDETERMINED else 0

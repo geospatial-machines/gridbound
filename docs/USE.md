@@ -37,6 +37,8 @@ The first status that fits counts. *Better* means a smaller stated accuracy; an 
 | `no_grid_known` | none of these | `none` |
 | `undetermined` | pyproj does not settle it; the message gives the reason | `check_points` where the points are the reason, `none` where the systems or PROJ are |
 
+Where the result depends on the date the coordinates hold for, and none was given, the status is `undetermined` and the advice `ask_with_epoch`: see [the date of the measurement](#the-date-of-the-measurement).
+
 Three flags stand beside the status. `ballpark`: PROJ treats the two datums as one, which can be 200 m off; the advice is then `avoid_ballpark`, before any other. `outside_area`: the area of use of the operation does not hold the points; where nothing else fits them either, the advice is `check_points`. `no_grid_value`: the grid file of the operation in use has no value at the points, or no whole one; the advice is then `check_points`.
 
 **A way that is suggested has been run.** `way` is Python that gives another operation than the default. `check` ran it at your points, in your installation: at each of them it gave the operation the message names, not a ballpark one, with an area of use that holds the point. `allow_ballpark=False` by itself is never suggested, since it can lead to an operation made for another region.
@@ -77,7 +79,9 @@ Here `old.to_crs(7855)` in one call ends 204.86 m away from that. Each of the tw
 
 **Points with a z** go through `to_crs` as well. GeoPandas hands the z to pyproj and gives back what comes out, without a warning: from EPSG:4979 to EPSG:31370+5710 a z of 100 stays 100 without the Belgian geoid file and becomes 57.152 with it; from EPSG:4326 it stays 100 in both cases. So check first, with the z: `check(old.crs, "EPSG:31370+5710", old.get_coordinates(include_z=True))`, and see [Heights](#heights).
 
-**Not covered:** geocentric systems, and height systems without a place; transformations that depend on time; software other than pyproj. At sea PROJ can use an operation that is stated coarser than one it lists for an offshore area, and `check` does not say so: an area of use is a box, and a box does not tell land from sea.
+**Coordinates in an ITRF** need the date they hold for, and `to_crs` takes none: see [the date of the measurement](#the-date-of-the-measurement).
+
+**Not covered:** geocentric systems, and height systems without a place; a date for each point; software other than pyproj. At sea PROJ can use an operation that is stated coarser than one it lists for an offshore area, and `check` does not say so: an area of use is a box, and a box does not tell land from sea.
 
 ### How many metres
 
@@ -114,6 +118,8 @@ A grid is at hand when its file is installed, or when you have switched PROJ's n
 **`allowance_m`** is what rounding and PROJ's inverse can add to a number: 0.05 mm. It was measured on the projected systems of EPSG, 5,340 of them with PROJ 9.8.1 and 5,268 with 9.5.1. The largest was 0.005 mm, but for the urban systems of Colombia (0.05 mm) and the Laborde projection of Madagascar (0.05 mm, and 0.12 mm with PROJ 9.5.1). At a point where PROJ's inverse does not keep to the allowance there is no number. A second program, written apart, ran both routes from its own text of every operation, in 14 cases of 10,000 points each, with both versions of PROJ: no number differed by more than 0.001 mm.
 
 **The verdicts.** `tolerance`, in metres, asks for one on the positions and one on the distances. "within": every difference, with the allowance added, is at most the tolerance. "beyond": at least one, with the allowance taken off, is larger. "not shown": everything else, and wherever a number is missing. A verdict covers the points asked. It says how far two routes lie apart, and not whether coordinates are right on the ground.
+
+**A route without a grid is itself only as good as it is stated.** *New in 0.6.0:* where the other route has a step without a grid, the accuracy it is stated at is added to the allowance before the verdict on the position. In Brasília, from EPSG:9990 to EPSG:4674, two routes lie 0 mm apart, and the one compared with is stated at 3.01 m: for a tolerance of 0.2 m that was "within", and is "not shown" now. The message gives the reason. `allowance_m` stays as it was.
 
 **What "not shown" means.** That `check` cannot tell from two routes; it is no sign that something is amiss. With the grid installed and in use there is nothing left to compare it with, so the verdicts are "not shown" there as well. *New in 0.4.1:* where a group has no number in metres, its message sets the stated accuracy against the tolerance instead. In Brussels, for a tolerance of 0.05 m, first without the Belgian grid and then with it:
 
@@ -189,6 +195,78 @@ It is `None` where heights play no part, and where the status is `undetermined`.
 **One list it does not ask PROJ for.** For a system based on NTF (Paris), such as EPSG:27572, with EGM2008 height on one side and another height system on the other, PROJ can end the whole process while it sorts its operations, in pyproj's own `TransformerGroup` as well. That was seen on a Mac, with 9.8.1 and with 9.5.1. `check` says so, with the status `undetermined`. Ask with EPSG:4275 (NTF) in place of that system.
 
 **What it takes.** On one Mac a question took 0.03 to 1 second. Many points over a large area take longer, because PROJ lists its operations place by place: 1,000 points in Belgium took 0.1 seconds, over the whole USA more than a minute.
+
+### The date of the measurement
+
+*New in 0.6.0.*
+
+"Does my result depend on the day the point was measured? And does pyproj know that day?"
+
+The ground moves with its plate: by some 2.4 cm a year in Brussels, and by 6 to 7 cm in Perth and Sydney. Coordinates in an ITRF, as PPP and Galileo HAS give them, move with it. Those in a national system mostly do not. Between the two PROJ applies yearly rates, and only when it gets the date the coordinates hold for, as a rule that of the measurement. Without one pyproj takes the reference date of the operation, or another operation altogether, and gives no warning.
+
+```python
+# Brussels, coordinates in ITRF2020, to Lambert 2008
+r = check(9990, 3812, (4.35, 50.85))
+r.groups[0].advice               # "ask_with_epoch": the result depends on the date
+
+r = check(9990, 3812, (4.35, 50.85), epoch=2026.99)
+r.status                         # "no_grid_known": no grid is missing here
+r.groups[0].operation.accuracy_m  # 0.1
+r.epoch                          # 2026.99
+```
+
+`epoch` is one date for all points of a call, a year with decimals: 2026.99 is the end of December 2026. On the command line that is `gridbound check 9990 3812 4.35 50.85 --epoch 2026.99`, in the MCP server `epoch`.
+
+**Give pyproj the same date.** `check` only describes. pyproj takes the date as `tt`, and hands it back as the last number:
+
+```python
+from pyproj import Transformer
+
+transformer = Transformer.from_crs(9990, 3812, always_xy=True)
+x, y, t = transformer.transform(4.35, 50.85, tt=2026.99)   # 0.284 m from the result without tt
+```
+
+For a list of points it wants a list of dates, `tt=[2026.99] * len(x)`, and with a height it is `x, y, z, t = transformer.transform(x, y, z, tt=2026.99)`. In two steps the same date goes into the second one too. To Lambert 72, by the way `check` names:
+
+```python
+first = Transformer.from_crs(9990, 9067, always_xy=True)
+second = Transformer.from_crs(9067, 31370, always_xy=True)
+x, y, t = first.transform(4.35, 50.85, tt=2026.99)
+x, y, t = second.transform(x, y, tt=t)
+```
+
+**With GeoPandas,** `to_crs` takes no date. `GeoSeries.transform` with a function that calls the Transformer does it (tried with GeoPandas 1.2.1):
+
+```python
+import geopandas as gpd
+import numpy as np
+from pyproj import Transformer
+
+points = gpd.GeoSeries.from_xy([4.35, 4.4], [50.85, 50.9], crs=9990)
+transformer = Transformer.from_crs(points.crs, 3812, always_xy=True)
+
+def in_2026(xy):
+    x, y, t = transformer.transform(xy[:, 0], xy[:, 1], tt=np.full(len(xy), 2026.99))
+    return np.column_stack([x, y])
+
+new = points.transform(in_2026).set_crs(3812, allow_override=True)
+```
+
+**Which system.** The one your service names. ITRF2020 is EPSG:9990, and EPSG:9989 with heights above the ellipsoid; ITRF2014 is EPSG:9000, and EPSG:7912 with heights. EPSG:4326 stands for all realisations of WGS 84 together. PROJ applies no yearly rates to it, so with it the date plays no part, and the movement is not in the result.
+
+**What `check` does with the date:**
+
+| The date | Without `epoch` | With `epoch` |
+|---|---|---|
+| counts for the operation in use | `undetermined`, `ask_with_epoch`, and as an example how many metres 2025 makes | the answer, how to give pyproj the same date, and how many metres that makes |
+| counts only for the way around a ballpark operation, or for the alternative | the answer without a number for that route, and a sentence to ask again with the date | the answer, with every route run for that date |
+| plays no part | the answer | the answer, and a sentence that says so |
+
+It counts where the results with the date and without it differ by more than 1 mm. Where the point lies outside the area of use of the operation, the advice is `check_points` first.
+
+**Which systems move** is read from PROJ's database, by the name of the datum. The text of a system does not always say it: a `.prj`, WKT1 and WKT2:2015 leave it out, and PROJ applies the yearly rates all the same.
+
+**New Zealand and the Nordic countries** have files for how the ground moves within the country. That of New Zealand refers to 32 others. `pyproj sync --file` with its whole name fetches that one alone, and PROJ cannot use it then; `pyproj sync --file nz_linz_nzgd2000` fetches them all, 5 MB. It holds from 1900 to 2050. For a later date PROJ takes a ballpark operation, and `check` says that the date plays no part in it.
 
 ## The rounding of areas
 
@@ -372,7 +450,7 @@ Australia shows why. EPSG limits GDA94 to GDA2020 (1), code 8048, stated at 0.01
 
 | Tool | What it returns |
 |---|---|
-| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, whether a [height](#heights) is converted, what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); new in 0.3.0 |
+| `check_transformation` | which operation pyproj uses between any two systems at given points, whether a grid is missing or not used, whether a [height](#heights) is converted, whether the result depends on [the date of the measurement](#the-date-of-the-measurement), what to do, and the difference in metres where PROJ can reach the grid ([`check`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#which-operation-do-i-get-check)); new in 0.3.0 |
 | `list_operations` | the coarse operations that have a table, in three steps, below |
 | `distance_bound` | the bound for the distance between two points, in metres |
 | `direction_bound` | the bound for the direction from the first point to the second, in radians |

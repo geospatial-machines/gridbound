@@ -17,6 +17,8 @@ print(check(31370, 3812, (152287, 176569)))  # grid_missing: the file, its addre
 print(check(4979, "EPSG:31370+5710", (4.35, 50.85, 100)))  # not_converted
 ```
 
+**Measured in an ITRF, as with PPP?** Such coordinates move with the ground, and pyproj needs their date: [`check` asks for it](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#the-date-of-the-measurement).
+
 **The bound,** for 100 m in Belgium:
 
 ```python
@@ -38,21 +40,21 @@ r.grid_choice   # why this grid
 r.reason        # None
 ```
 
-That is at most 1.8 mm on these 100 m in Belgium. `rate_ppm` is the largest local rate along the segment. The operation's EPSG code, 15928, does as well.
+That is at most 1.8 mm on these 100 m. `rate_ppm` is the largest local rate along the segment. The operation's EPSG code, 15928, does as well.
 
 ![Map of Belgium: every grid cell coloured by its largest local rate, from light blue for a small rate to dark blue for a large one](https://github.com/geospatial-machines/gridbound/raw/main/docs/maps/15928-be-ign-bd72lb72-etrs89lb08.png)
 
-The darker a cell, the larger the bound for a line through it, in parts per million (millimetres per kilometre).
+Darker means a larger bound, in parts per million (millimetres per kilometre).
 
 *Grid: NGI/IGN Belgium. (c)2014-2016 Grid created by Nicolas SIMON. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The map shows rates computed from the grid, not the grid ([`NOTICE`](https://github.com/geospatial-machines/gridbound/blob/main/NOTICE)). [`docs/maps`](https://github.com/geospatial-machines/gridbound/tree/main/docs/maps) has 50 such maps.*
 
 ## Where the grid is at hand, use the grid
 
-If you have the national grid, apply it. It gives the exact answer, it corrects the coordinates, and it is as fast. The grids are not large either: the 24 files behind this release are 143 MB, the 337 tables 21 MB.
+If you have the national grid, apply it. It gives the exact answer, it corrects the coordinates, and it is as fast. The 24 files behind this release are 143 MB, the 337 tables 21 MB.
 
 The tables help in two narrow cases:
 
-1. **Data that were already transformed coarsely.** You must now decide whether to trust their distances, directions or areas, and you cannot or will not transform them again.
+1. **Data that were already transformed coarsely.** You must decide whether to trust their distances, directions or areas, and cannot or will not transform them again.
 2. **Software that cannot carry or fetch grids.**
 
 As a yes-or-no test of a tolerance, a bound works for short figures: up to a few hundred metres at 1 cm, a few kilometres at 10 cm. Beyond that it often cannot show what is in fact fine.
@@ -124,7 +126,7 @@ gridbound rebuild --help
 
 ## MCP server
 
-`gridbound-mcp` is a small server over stdio with `check`, the list of operations and the bounds as [tools](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#the-tools-of-the-mcp-server). It holds no language model and calls none; it reads the same tables. A client with the usual configuration file can start it with `uvx`, which fetches the package:
+`gridbound-mcp` is a small server over stdio with `check`, the list of operations and the bounds as [tools](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#the-tools-of-the-mcp-server). It holds no language model and calls none. A client with the usual configuration file can start it with `uvx`, which fetches the package:
 
 ```json
 {

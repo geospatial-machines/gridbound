@@ -2,6 +2,41 @@
 
 The versions before 0.2.0 were not published. They are listed because the documents and the headers of the tables refer to them.
 
+## 0.6.0
+
+Not published yet.
+
+**`check` asks for the date of the measurement.** Coordinates in an ITRF, as PPP and Galileo HAS give them, move with the ground, a few centimetres a year. PROJ applies the yearly rates only when it gets a date: `transform(x, y, tt=2026.99)`. Without one pyproj takes the reference date of the operation, or another operation altogether, and gives no warning. `check` did not say so either. In Brussels, from ITRF2020 to Lambert 2008:
+
+```python
+r = check(9990, 3812, (4.35, 50.85))
+r.groups[0].advice  # "ask_with_epoch"
+r = check(9990, 3812, (4.35, 50.85), epoch=2026.99)
+r.groups[0].message  # how to give pyproj the same date, and that it makes 0.284 m
+```
+
+- **A new argument, `epoch`:** one date for all points of a call, a year with decimals from 1900 to 2100. On the command line that is `--epoch 2026.99`; in the MCP server `epoch`, and the client is told to ask its user for the date and not to guess it. The result has a field `epoch`.
+- **A new advice, `ask_with_epoch`,** with the status `undetermined`: where the result of the operation in use depends on the date and none was given. Where only the way around a ballpark operation or the alternative depends on it, that route has no number, and one sentence says to ask again with the date.
+- **With a date** every route is run with it. The message says how to give pyproj the same date, what pyproj does without it and how many metres that makes; or that the date plays no part.
+
+[`docs/USE.md`](https://github.com/geospatial-machines/gridbound/blob/main/docs/USE.md#the-date-of-the-measurement) has a section on it, with the way to do it in pyproj and GeoPandas.
+
+**What earlier versions said without the date,** for a tolerance of 0.2 m:
+
+- **0.4.1 and 0.5.0,** from EPSG:9990 to EPSG:3812 in Brussels: "the operation in use is stated at 0.1 m, which is within it". With the date of a measurement of 2027 pyproj gives another place, 0.285 m away.
+- **0.3.0 to 0.5.0,** from EPSG:9000 to EPSG:3006 in Sweden: the position "beyond" the tolerance, and "within" it once the file that `check` names was fetched. pyproj still gave the same coordinates, 0.894 m from those it gives with a date of 2027.
+
+**Two more repairs:**
+
+- **A route without a grid is itself only as good as it is stated.** From 0.3.0 to 0.5.0 the position from EPSG:9990 to EPSG:4674 in Brasília was "within" 0.2 m, because two routes lie 0 mm apart, while the one compared with is stated at 3.01 m. That accuracy is now added to the allowance before the verdict on the position, and the message says so. This can turn "within" or "beyond" into "not shown" between any two systems, where the number was computed without a grid.
+- **New Zealand:** `check` named `pyproj sync --file nz_linz_nzgd2000-20180701.json`. That file refers to 32 others, and PROJ does not use it without them. The command is now `pyproj sync --file nz_linz_nzgd2000`, which fetches them all.
+
+Between two systems that do not move, every other answer without a date is word for word that of 0.5.0, with `epoch` as one more field.
+
+**For the tests** `tools/fetch_grids.py` fetches one file more, 0.7 MB.
+
+No table changed and no bound.
+
 ## 0.5.0
 
 Version of 29 December 2026.

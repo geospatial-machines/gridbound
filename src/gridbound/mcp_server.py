@@ -81,43 +81,44 @@ def area_bound(source_crs: str | int, target_crs: str | int, operation: str | in
                                       table=table, grid=grid, grid_sha256=grid_sha256))
 
 
-def check_transformation(source_crs: str | int, target_crs: str | int, points: list[list[float]], tolerance: float | None = None) -> dict:
-    """Which operation pyproj uses from one system to the other at these points, whether a grid is missing or not
-    used, what to do, and how many metres lie between that operation and the one with the grid. It describes
-    `pyproj.Transformer.from_crs(source, target, always_xy=True)` with its default settings, in the environment of
-    this server; QGIS, GDAL, or other options may choose otherwise. It works for any two systems but geocentric ones,
-    and reads no table.
+def check_transformation(source_crs: str | int, target_crs: str | int, points: list[list[float]], tolerance: float | None = None, epoch: float | None = None) -> dict:
+    """Which operation pyproj uses from one system to the other at these points, whether a grid is missing or not used,
+    what to do, and how many metres lie between that operation and the one with the grid. It describes
+    `pyproj.Transformer.from_crs(source, target, always_xy=True)` with its default settings, in this server's
+    environment; QGIS, GDAL or other options may choose otherwise. It works for any two systems but geocentric ones.
 
-    A system is text or a number: "EPSG:31370", "31370" or 31370; with heights "EPSG:31370+5710", or 4979 for a GPS.
-    `points` are [x, y] or [x, y, height] in the source system, easting or longitude first. The points of a group have
-    the same operation and the same diagnosis: `status`, the flags `ballpark`, `outside_area` and `no_grid_value` (the
-    grid file in use has no value there), the `operation` in use, the `alternative` the status points at, an `advice`
-    code, and a `message` that says it in words. `way` is Python that gives another operation; it was run at these
-    points. A stated accuracy is EPSG's figure for an operation, not something measured at the points.
+    A system is text or a number: "EPSG:31370" or 31370; with heights "EPSG:31370+5710", or 4979 for a GPS. `points` are
+    [x, y] or [x, y, height] in the source system, easting or longitude first. A group has one operation and one
+    diagnosis: `status`, the flags `ballpark`, `outside_area` and `no_grid_value` (the grid file in use has no value
+    there), the `operation` in use, the `alternative` the status points at, an `advice` code, and a `message` that says
+    it in words. `way` is Python for another operation, run at these points. A stated accuracy is EPSG's figure, not
+    measured at the points.
+
+    `epoch`: the date the coordinates hold for, mostly that of the measurement, a year with decimals: 2026.99. In an
+    ITRF (PPP, Galileo HAS; ITRF2020 is EPSG:9990) they move with the ground. If the advice is "ask_with_epoch", ask
+    your user for the date; do not guess it.
 
     In metres: `position_difference_m`, per point, how far apart the two routes put it; `distance_difference_m`, from
-    each point to the next, the distance by the operation in use minus that by the other route. The group says what a
-    number is relative to. null means no number, and `position_reason` or `distance_reason` says why, at the same place in
-    the list. With a `tolerance` in metres each gets a verdict: "within", "beyond" or "not shown". They compare two
-    routes, and say nothing about the ground. Without a number the verdict is "not shown", and `message` sets the stated
-    accuracy against the tolerance instead.
+    each point to the next, the distance by the operation in use minus that by the other route. null: no number, and
+    `position_reason` or `distance_reason` says why. A `tolerance` in metres gives each a verdict: "within", "beyond" or
+    "not shown". Without a number it is "not shown", and `message` sets the stated accuracy against it.
 
-    `height`: "converted", by `height_change_m` per point, up positive; "not_converted"; "no_heights": the message
-    says what to ask with; "same_heights"; "ellipsoid_heights".
+    `height`: "converted", by `height_change_m` per point, up positive; "not_converted"; "no_heights": the message says
+    what to ask with; "same_heights"; "ellipsoid_heights".
 
-    A long answer is shortened: scopes and names of areas are cut, or left out, as is a `url` not needed; "as alternative" or "as at 0"
-    refers to what stands there, or at place 0 of the same list; a list of reasons is empty where no number is null; lists are cut to
-    their first entries, while `points_given` and `points_in_group` say how many there are."""
+    In a long answer lists are cut to their first entries (`points_given` and `points_in_group` say how many there are),
+    scopes, areas, `uses_grid` and a `url` cut or left out; "as alternative" or "as at 0" refers to what stands there; a list of
+    reasons is empty where no number is null."""
     from pyproj import datadir
 
     from ._check import check
     datadir.set_data_dir(datadir.get_data_dir())           # PROJ remembers that a grid file was not there; this makes it look anew, for one fetched since the last question
-    r = check(_crs(source_crs), _crs(target_crs), points, tolerance)
-    # the texts give way first, then the lists; with a tolerance the message is longer, and then the scopes and areas go altogether before the last two numbers do
+    r = check(_crs(source_crs), _crs(target_crs), points, tolerance, epoch)
+    # the texts give way first, then the lists; with a tolerance the message is longer, and then the scopes and areas go altogether before the last two numbers do, and `uses_grid`, which `grids` says too
     for most, longest in ((m, n) for m in (50, 20, 10, 5, 2, 1, 0) for n in (300, 150, 75, 40, 25, 0) if n or (tolerance is not None and m <= 2)):
         d = r.as_dict(most_points=most, longest=longest or 25)
         if longest <= 25:
-            _said_once(d, leave_out=() if longest else ("scope", "area"))
+            _said_once(d, leave_out=() if longest else ("scope", "area", "uses_grid"))
         if len(json.dumps(d, indent=2)) < LONGEST_ANSWER * max(len(r.groups), 1):
             break
     return d

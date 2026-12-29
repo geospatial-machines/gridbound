@@ -15,13 +15,14 @@ import os
 import re
 import warnings
 from dataclasses import asdict, dataclass, field, replace
+from numbers import Real
 
 import numpy as np
 
 from ._query import _in_box
 
 STATUSES = ("no_datum_change", "better_installed", "grid_missing", "grid_used", "grid_alternative", "grid_to_related_system", "no_grid_known")
-ADVICE = ("none", "install_grid", "name_the_operation", "choose_by_scope", "use_related_system", "avoid_ballpark", "check_points", "ask_with_heights", "leave_the_height")
+ADVICE = ("none", "install_grid", "name_the_operation", "choose_by_scope", "use_related_system", "avoid_ballpark", "check_points", "ask_with_heights", "leave_the_height", "ask_with_epoch")
 NO_HEIGHTS, SAME_HEIGHTS, ELLIPSOID_HEIGHTS, CONVERTED, NOT_CONVERTED = HEIGHTS = ("no_heights", "same_heights", "ellipsoid_heights", "converted", "not_converted")
 TWO_KINDS = "two kinds of height"                           # then the operation at each point tells whether it is converted
 INSTEAD, APART = "instead", "apart"                         # what the pair without heights is to such a pair: its x and y can be taken instead, or lie too far from here
@@ -36,6 +37,8 @@ NEAR = 0.001              # degrees, about 100 m: how far the small box reaches 
 LONGEST = 100             # characters of the name of an area of use in a message; of a scope, three times as many
 ALLOWANCE_M = 0.00005     # what rounding and PROJ's inverse can add to a difference: measured, see "How many metres" in docs/USE.md
 FAR_M = 10000.0           # a result that turns back to a place farther than this from the point is not used
+YEARS = (1900.0, 2100.0)  # between these an epoch has to lie
+TRY, EARLIER = 2025.0, 10.0      # the date to find out with whether one counts, where none was given; and how many years before a date a second one lies, which can be the reference date itself
 SAME_M = 0.001            # two results closer than this are in the same place, and two heights the same: PROJ's rounding is far below it
 # Some grid files are a box with nothing in it outside the country: nodes that say zero, which PROJ takes for a shift of zero.
 NO_SHIFT = 1e-12          # degrees: where the shift is less than this in longitude and latitude, the file has no value; a real shift passes through zero too, and is then larger
@@ -71,6 +74,7 @@ TEXTS = {
     "gap_related_from": "A grid operation, {alt}, {alt_stated}, starts from {related_name} ({related}), and {files} is at hand, but {lack}.",
     "lacks_all": "the file has no value here",
     "lacks_part": "the values of the file end here",
+    "lacks_date": "there is no value here for this date",
     "reads_itself": "PROJ's network is on, and PROJ reads the parts of the file it needs by itself.",
     # install_grid
     "better_needs": "For this place it also lists {alt}, {alt_stated}{for_area}; that one needs {files}, not installed here.",
@@ -78,6 +82,7 @@ TEXTS = {
     "fetch": "To fetch it from {urls}, run {commands} and start Python again; or switch on PROJ's network (PROJ_NETWORK=ON), and PROJ reads "
              "the parts it needs by itself.",
     "fetch_network_on": "To fetch it from {urls}, run {commands} and start Python again; PROJ's network is on, and gave PROJ no values of it here.",
+    "fetches_more": "That file refers to others, and this command fetches them as well.",
     "once_there": "Run check again once it is there: a file can be without a value in part of its area.",       # behind every sentence that says to fetch a file
     "no_address": "PROJ gives no address for {files}: it has to come from the authority that issues it.",
     "other_address": "It is at {urls}, outside the collection `pyproj sync` fetches from.",
@@ -147,6 +152,34 @@ TEXTS = {
     "no_way_back": "PROJ has no way back from the coordinates of {system} to longitude and latitude",
     "not_described": "pyproj does not describe the operation it used at {points}",
     "sample": "{asked:,} of the {given:,} points were asked, spread over the area; the result says nothing about the others, and has no number for them.",
+    # the date the coordinates hold for: it counts, and none was given
+    "needs_date": "The result depends on the date the coordinates in {moving} hold for, as a rule the date of the measurement, and none was given.",
+    "without_reference": "Without {one} pyproj takes the reference date of the operation, {dates}, and gives no warning{makes}.",
+    "without_references": "Without {one} pyproj takes the reference dates of its steps, {dates}, and gives no warning{makes}.",
+    "without_another": "Without {one} pyproj takes another operation, {op}, and gives no warning{makes}.",
+    "without_nothing": "Without {one} pyproj gives no coordinates here.",
+    "as_an_example": "; for {year}, as an example, that makes {number} at {points}",
+    "ask_with_epoch": "Ask again {with_the_date}.",
+    "with_the_date": "with that date as a year with decimals, as in epoch=2026.99",
+    "route_needs_date": "{route} depends on the date the coordinates in {moving} hold for, as a rule the date of the measurement, and none was given: ask again {with_the_date}.",
+    "the_way_above": "The way above",
+    "the_pair_without_heights": "The pair without heights",
+    "the_missing_one": "The operation with the missing {grids}",
+    "none_needs_date": "No number without the date the coordinates hold for: one of the two routes depends on it. Ask again with epoch.",
+    # it counts, and was given
+    "holds_for": "The result holds for {epoch}: give pyproj the same date, as in {example}.",
+    "route_holds_for": "{route} holds for {epoch}: give pyproj the same date there{both}, as in {example}.",
+    "both_steps": ", in both steps",
+    "that_makes": "; that makes {number} at {points}",
+    "route_too": "{route} needs the same date{both}; without it its result lies {number} away at {points}.",
+    "route_too_unmeasured": "{route} needs the same date{both}.",
+    "and_in_the_height": ", and {number} in the height",
+    "low_to_high": "{low} to {high}",
+    # it plays no part
+    "date_no_part": "The date, {epoch}, plays no part here.",
+    "date_no_part_but": "The date, {epoch}, plays no part in what pyproj gives here, but it does in {alt}.",
+    "movement_left_out": "Coordinates in {moving} move with the ground and those in {still} do not, so that movement is not in the result.",
+    "all_of_wgs_84": "EPSG:4326 stands for all realisations of WGS 84 together; coordinates in an ITRF are asked with that system, for example EPSG:9990 for ITRF2020.",
     # heights: what stands before the answer for the position, where only the two horizontal parts are looked at
     "no_heights": "{which} no heights, so PROJ hands a height on as it came.",
     "no_heights_changed": "{which} no heights, so a height is not converted; the operation for the position changes it on the way: 100 comes back as {got}.",
@@ -228,6 +261,10 @@ TEXTS = {
     "why_missing": "a number is missing",
     "why_close": "a difference is closer to it than the allowance",
     "why_close_related": "a difference is closer to it than the two systems can differ",
+    "why_close_way": "a difference is closer to it than {accuracy:g} m, at which {route} is itself stated",
+    "why_way_not_stated": "{route} has no stated accuracy itself",
+    "way_above": "the way above",
+    "other_route": "the other route",
     "related_allows": "The verdicts allow for how much the two systems can differ: up to {position:g} m in a position, and {rate:g} mm per km in a distance.",
     "ground": "This says how far two routes lie apart, and not whether coordinates are right on the ground.",
     "no_verdict": "position and distance not shown, because there is no number in metres here",
@@ -334,8 +371,8 @@ class CheckGroup:
     (False where PROJ gives no area); its grid file has no value at the points, or no whole one, although they lie in
     the box PROJ has for it. `operation` is the one in use, `alternative` the one the status points at, None if there
     is none; with `no_grid_value` it is one that does without that grid. `advice` is a code, `message` says it in
-    words. Where the status is "undetermined", the advice is "check_points" if the points themselves are the reason, and
-    "none" if the systems or PROJ are. Where the advice is a way to another operation, `way` is that way as Python, one
+    words. Where the status is "undetermined", the advice is "check_points" if the points themselves are the reason,
+    "ask_with_epoch" if the result depends on the date the coordinates hold for and none was given, and "none" if the systems or PROJ are. Where the advice is a way to another operation, `way` is that way as Python, one
     Transformer or two to apply in turn, and `way_gives` the operation it gave when check ran it at these points.
 
     Behind the numbers in metres of these points: `kind`, "computed with the grid" or "computed without a grid", None
@@ -381,13 +418,16 @@ class CheckResult:
     With a tolerance in metres there are two verdicts for the points asked. "within": every difference, with the allowance
     added, is at most the tolerance. "beyond": at least one, with the allowance taken off, is larger. "not shown":
     everything else, and wherever a number is missing. Where a related system stands in, both verdicts allow for how
-    much the two systems can differ as well. A verdict says how far two routes lie apart, and not whether coordinates are
+    much the two systems can differ as well; where the other route has a step without a grid, the verdict on the position allows for
+    the accuracy it is stated at. A verdict says how far two routes lie apart, and not whether coordinates are
     right on the ground. Where a group has no number at all, its message sets the stated accuracy of the operation against the
     tolerance instead: an estimate, so the verdict stays "not shown".
 
     `height_change_m` has one entry per point where heights are in play: where PROJ converts the height, what comes out minus
     what went in, in metres, up positive; None at every other point. It is None as a whole where neither system has heights and the points
-    have two numbers. The tolerance is about the position and the distance, and not about the height."""
+    have two numbers. The tolerance is about the position and the distance, and not about the height.
+
+    `epoch` is the date check was asked with, a year with decimals; None if there was none."""
     status: str
     groups: tuple
     source_crs: str
@@ -408,6 +448,7 @@ class CheckResult:
     position_verdict: str | None = None
     distance_verdict: str | None = None
     height_change_m: tuple | None = None
+    epoch: float | None = None
 
     def as_dict(self, most_points=None, longest=None) -> dict:
         """The result as plain data. With `most_points`, a longer list of indices, of metres or of reasons is cut to its
@@ -535,6 +576,12 @@ class _Op:
                  if re.search(r"\bproj=h?gridshift\b", step) and not re.search(r"\bomit_fwd\b", step)]
         named = [(before, step, [n for n in (n.lstrip("@") for n in names[1].split(",")) if n != "null"]) for before, step, names in steps if names]
         self.grid_steps = tuple((before, step, " and ".join(names)) for before, step, names in named if names)
+        self._as_proj = (lambda: o.definition) if getattr(o, "definition", None) else getattr(o, "to_proj4", str)        # one whose files are missing has no definition
+
+    @functools.cached_property
+    def dates(self) -> tuple:
+        """The dates its yearly rates count from, as years. Without a date PROJ takes the operation at these."""
+        return tuple(sorted({float(v) for v in re.findall(r"\bt_epoch=([\d.]+)", self._as_proj() or "")}))
 
     changes_datum = property(lambda self: bool(self.key))
     usable = property(lambda self: all(g.installed or g.read_by_proj for g in self.grids))
@@ -616,6 +663,38 @@ def _base(crs) -> tuple:
         return None, None, None
     pm = geo.prime_meridian
     return geo, math.degrees(geo.axis_info[0].unit_conversion_factor), math.degrees(pm.longitude * pm.unit_conversion_factor)
+
+
+@functools.lru_cache(maxsize=256)
+def _is_dynamic(name) -> bool:
+    from pyproj.crs import Datum
+    from pyproj.exceptions import CRSError
+    try:
+        return "DYNAMIC[" in Datum.from_name(name).to_wkt()
+    except CRSError:                                         # a name PROJ does not know
+        return False
+
+
+def _moves(crs) -> bool:
+    """Whether the coordinates of a system move with the ground: its datum, looked up by its name in PROJ's database, is a dynamic one. The text of the
+    system itself does not always say so: a .prj, WKT1 and WKT2:2015 lose that word, and PROJ applies the yearly rates all the same."""
+    datum = crs.geodetic_crs and crs.geodetic_crs.datum
+    return datum is not None and _is_dynamic(datum.name)
+
+
+def _datum_called(crs) -> str:
+    """The system of the ground in a sentence: "ITRF2020", also for a projected system on it."""
+    geo = crs.geodetic_crs
+    return geo.name if geo.name not in ("unknown", "unnamed", "") or geo.datum is None else geo.datum.name
+
+
+def _epoch(value) -> float | None:
+    """The date the coordinates hold for: one, for all points."""
+    if value is None:
+        return None
+    if isinstance(value, (Real, np.number)) and not isinstance(value, (bool, np.bool_)) and YEARS[0] <= value <= YEARS[1]:
+        return float(value)
+    raise ValueError(f"epoch must be one date for all points, as a year with decimals from {YEARS[0]:g} to {YEARS[1]:g}: 2026.99 for the end of December 2026")
 
 
 def _label(value) -> str:
@@ -723,7 +802,15 @@ def _plain(v) -> str:
     return f"{round(v, 3) + 0.0:.3f}".rstrip("0").rstrip(".")
 
 
-def _itself(systems, parts, xy) -> tuple:
+def _run(transformer, columns, epoch=None):
+    """What a Transformer makes of these columns of coordinates, lists or numbers, for the date `epoch` if there is one. pyproj hands the date back
+    as the last of its results. It is taken off here, or a second step would take it for a height."""
+    if epoch is None:
+        return transformer.transform(*columns, errcheck=False)
+    return transformer.transform(*columns, tt=[epoch] * len(columns[0]) if isinstance(columns[0], list) else epoch, errcheck=False)[:-1]
+
+
+def _itself(systems, parts, xy, epoch) -> tuple:
     """Whether pyproj puts the points in the same place with the pair itself, at height 0, as with its two horizontal parts; and what becomes of
     a height of 100 at each of them. The two are not always the same operation: PROJ can take another one where heights are in play."""
     from pyproj import Transformer
@@ -732,7 +819,7 @@ def _itself(systems, parts, xy) -> tuple:
         itself, flat = (Transformer.from_crs(*pair, always_xy=True) for pair in (systems, parts))
     except ProjError:
         return False, None
-    run = lambda t, *z: np.array(t.transform(xy[:, 0].tolist(), xy[:, 1].tolist(), *([v] * len(xy) for v in z), errcheck=False), dtype=float)
+    run = lambda t, *z: np.array(_run(t, [xy[:, 0].tolist(), xy[:, 1].tolist(), *([v] * len(xy) for v in z)], epoch), dtype=float)
     here, there = run(itself, 0.0)[:2], run(flat)
     with np.errstate(invalid="ignore"):
         same = (np.abs(here - there) * _metres_per_unit(parts[1]) <= SAME_M) | ~(np.isfinite(here) | np.isfinite(there))
@@ -789,20 +876,28 @@ class _Candidate:
     side: str | None = None
 
 
+ASKED = object()                                             # stands for the date check was asked with
+
+
 class _Unsettled(Exception):
     """Something pyproj does not settle; the text is the reason."""
 
 
 class _Asker:
     """One question: the two systems, the points, and what pyproj said so far. `parts` are the two horizontal parts, the systems themselves
-    where they have no heights; with `heights` the systems have two different kinds of height, and a point has three numbers."""
+    where they have no heights; with `heights` the systems have two different kinds of height, and a point has three numbers. `epoch` is the date the
+    coordinates hold for, None also where it was given and neither system moves: then it is not handed to pyproj. `when` is a date in any case where one moves."""
 
-    def __init__(self, source, target, xy, parts=None, heights=False, names=("source_crs", "target_crs")):
+    def __init__(self, source, target, xy, parts=None, heights=False, names=("source_crs", "target_crs"), epoch=None):
         self.source, self.target, self.xy, self.parts, self.heights, self.names = source, target, xy, parts or (source, target), heights, names
         self._read, self._lists, self._alone, self._steps, self._beside, self._flat = {}, {}, {}, {}, {}, None
         self.in_use, self.other, self.ruler = {}, {}, None   # point: its coordinates by the operation in use, and by the alternative
         self.related = None if heights else self._related()  # PROJ finds its way through ETRS89 by itself where heights are converted
         self.lon, self.lat = self._degrees()
+        self.many, self.three = len(xy) > 1, xy.shape[1] == 3          # how the points were given, for an example in Python
+        self.moving = tuple(crs for crs in self.parts if _moves(crs))
+        self.asked, self.epoch = epoch, epoch if self.moving else None
+        self.when = TRY if self.moving and epoch is None else self.epoch
 
     def _related(self):
         """The entry of RELATED for this pair, with the side it stands in for; None if there is none."""
@@ -850,8 +945,7 @@ class _Asker:
             if re.search(r"\bproj=gridshift\b", step):
                 continue
             to_degrees = "proj=unitconvert xy_in=rad xy_out=deg"
-            at = self._pipeline(*before, to_degrees).transform(list(x), list(y), errcheck=False)
-            at = np.array(at, dtype=float)
+            at = np.array(_run(self._pipeline(*before, to_degrees), [list(x), list(y)], self.when), dtype=float)
             with np.errstate(invalid="ignore"):
                 if not (np.isfinite(at).all(axis=0) & (np.abs(at[0]) <= 720) & (np.abs(at[1]) <= 90)).any():
                     continue                                 # a grid that is not one of longitude and latitude
@@ -860,7 +954,7 @@ class _Asker:
 
             def shift(east=0.0, north=0.0):
                 p, q = at + np.array([[east], [north]]), np.full(at.shape, math.nan)
-                q[:, order] = np.array(alone.transform(p[0, order].tolist(), p[1, order].tolist(), errcheck=False), dtype=float) - p[:, order]
+                q[:, order] = np.array(_run(alone, [p[0, order].tolist(), p[1, order].tolist()], self.when), dtype=float) - p[:, order]
                 return q
 
             east = np.maximum(np.cos(np.radians(at[1])), 0.01)           # a degree of longitude, as part of one of latitude; not zero at a pole
@@ -892,11 +986,11 @@ class _Asker:
                 raise _Unsettled(TEXTS["not_described"].format(points="these points")) from e
         return self._read[key]
 
-    def used(self, transformer, pair, *point):
+    def used(self, transformer, pair, *point, epoch=ASKED):
         """The operation a Transformer uses at one point, None if it gives no coordinates there, and the coordinates.
-        `pair` are the two systems it is between."""
+        `pair` are the two systems it is between, `epoch` is another date than the one asked with, or None for no date."""
         from pyproj.exceptions import ProjError
-        out = transformer.transform(*map(float, point))
+        out = _run(transformer, tuple(map(float, point)), self.epoch if epoch is ASKED else epoch)
         if not (math.isfinite(out[0]) and math.isfinite(out[1])):
             return None, out
         try:
@@ -927,15 +1021,54 @@ class _Asker:
                 self._beside[i] = None, None
         return self._beside[i]
 
-    @staticmethod
-    def why_not(transformer, *point) -> str:
+    def why_not(self, transformer, *point) -> str:
         """What PROJ says where a Transformer gives no coordinates."""
         from pyproj.exceptions import ProjError
         try:
-            transformer.transform(*map(float, point), errcheck=True)
+            transformer.transform(*map(float, point), errcheck=True, **({} if self.epoch is None else dict(tt=self.epoch)))
         except ProjError as e:
             return str(e)
         return ""
+
+    def results(self, transformer, at) -> np.ndarray:
+        """What an operation gives at these points, as rows of x, y and a height if there is one. One that gives nothing without a date is asked with one."""
+        out = np.array(_run(transformer, at, self.epoch), dtype=float)
+        late = ~np.isfinite(out).all(axis=0)
+        if self.when != self.epoch and late.any():
+            out[:, late] = np.array(_run(transformer, at, self.when), dtype=float)[:, late]
+        return out
+
+    def by_date(self, runs, idx, side=None, flat=False) -> "_ByDate":
+        """What the date does to a route, at these points: `runs` are its Transformers, one after the other. `flat` leaves out the height.
+
+        It counts where the results with the date and without it differ by more than SAME_M, or those with it and with a date some years earlier:
+        the date asked with can be the very one the operation counts from. Where none was asked with, a date is tried."""
+        if not self.moving or not len(idx):
+            return _ByDate(np.zeros(len(idx), dtype=bool), np.zeros(len(idx)), np.zeros(len(idx)))
+        self.ruler = self.ruler or _Ruler(self)
+
+        def route(epoch):
+            at = self.start(idx, side)[:2 if flat else 3]
+            for t, _ in runs:
+                at = _run(t, list(at), epoch)
+            return np.array(at, dtype=float).T
+        without, dated, earlier = (route(epoch) for epoch in (None, self.when, self.when - EARLIER))
+        far, metres, up = self.ruler.moved(without, dated, side)
+        return _ByDate(far | self.ruler.moved(dated, earlier, side)[0], metres, up)
+
+    def without_date(self, runs, i, side=None, flat=False) -> tuple:
+        """What pyproj takes at this point where it gets no date: the name of the operation if that is another one, () if it gives no coordinates,
+        None if it is the same; and the dates the yearly rates of that one count from."""
+        plain = dated = tuple(c[0] for c in self.start(np.array([i]), side)[:2 if flat else 3])
+        names, others, dates = [], False, set()
+        for t, pair in runs:
+            (one, plain), (two, dated) = self.used(t, pair, *plain, epoch=None), self.used(t, pair, *dated, epoch=self.when)
+            if one is None or two is None:
+                return (), ()
+            names.append(one.named())
+            others |= one.key != two.key
+            dates |= set(two.dates)
+        return " + ".join(names) if others else None, tuple(sorted(dates))
 
     def listed(self, box) -> tuple:
         """Every operation between the two systems that a TransformerGroup lists for the box (None: without one),
@@ -988,6 +1121,18 @@ class _Asker:
         return out
 
 
+@dataclass(frozen=True)
+class _ByDate:
+    """What the date does to the results of a route, point by point: whether it counts, and how many metres lie between the result with it and the one
+    without it, in the position (nan where they cannot be told) and in the height."""
+    counts: np.ndarray
+    metres: np.ndarray
+    up: np.ndarray
+
+    def of(self, which) -> "_ByDate":
+        return _ByDate(self.counts[which], self.metres[which], self.up[which])
+
+
 # ------------------------------------------------------------------------------------------------- the diagnosis
 def _rank(c: _Candidate, used: _Op | None = None):
     """Smallest stated accuracy first. Of equal ones: first those whose files PROJ gives an address for, then (for a
@@ -1036,7 +1181,7 @@ def _settle(asker, used: _Op, idx, found) -> list:
     for k, c in enumerate(grids):
         if c.op.usable and c.run is not None:
             at = asker.start(idx, c.side)
-            result[k] = np.array(c.run.transform(*at, errcheck=False), dtype=float)
+            result[k] = asker.results(c.run, at)
             value[k] = np.isfinite(result[k]).all(axis=0)
             if not value[k].all() and any(g.read_by_proj for g in c.op.grids):
                 p = int(np.argmin(value[k]))
@@ -1091,15 +1236,17 @@ class _Way:
     code: tuple
     gives: _Op | tuple                        # one operation, or the two of two steps
     to: dict                                  # point: the coordinates the way gave there
+    runs: tuple = ()                          # its Transformers, each with the two systems it is between
 
 
-def _find_way(asker, idx, wanted: _Op | None) -> list:
+def _find_way(asker, idx, wanted: _Op | None, epoch=ASKED) -> list:
     """A way to another operation than the default, for these points: [(points, way or None)].
 
     Every way is run here, at the points, before it is named: at each of them the operation it gives must not be a
     ballpark one, must convert the height if there is one to convert, must have an area of use that holds the point, and must be the one `wanted`, if one is. In this
     order: a small area of interest; the same without ballpark operations; two steps through a system in between, which has no
-    heights, and so is none for them. Where a way gives different operations at different points, each part gets a search of its own."""
+    heights, and so is none for them. Where a way gives different operations at different points, each part gets a search of its own.
+    `epoch` is a date to search with, instead of the one check was asked with."""
     from pyproj import Transformer
     from pyproj.exceptions import ProjError
     from pyproj.transformer import AreaOfInterest
@@ -1110,24 +1257,24 @@ def _find_way(asker, idx, wanted: _Op | None) -> list:
             t = Transformer.from_crs(asker.source, asker.target, always_xy=True, area_of_interest=AreaOfInterest(*box), **options)
         except ProjError:
             continue
-        ops = _passes(asker, t, (asker.source, asker.target), idx, asker.xy[idx])
+        ops = _passes(asker, t, (asker.source, asker.target), idx, asker.xy[idx], epoch)
         if ops is None or (wanted is not None and any(o.key != wanted.key for o, _ in ops)):
             continue
         kinds = {}
         for i, (o, _) in zip(idx, ops):
             kinds.setdefault(o.key, []).append(i)
         if len(kinds) > 1:
-            return [w for part in kinds.values() for w in _find_way(asker, np.array(part), wanted)]
+            return [w for part in kinds.values() for w in _find_way(asker, np.array(part), wanted, epoch)]
         code = f"Transformer.from_crs({a}, {b}, always_xy=True, area_of_interest=AreaOfInterest({', '.join(f'{v:g}' for v in box)}){text})"
-        return [(idx, _Way((code,), ops[0][0], {int(i): to for i, (_, to) in zip(idx, ops)}))]
-    return [(idx, None)] if asker.heights else _two_steps(asker, idx, box, wanted)
+        return [(idx, _Way((code,), ops[0][0], {int(i): to for i, (_, to) in zip(idx, ops)}, ((t, (asker.source, asker.target)),)))]
+    return [(idx, None)] if asker.heights else _two_steps(asker, idx, box, wanted, epoch)
 
 
-def _passes(asker, transformer, pair, idx, xy):
+def _passes(asker, transformer, pair, idx, xy, epoch=ASKED):
     """What a Transformer between the two systems of `pair` gives at each point, if every one of them passes the rule; else None."""
     out = []
     for i, point in zip(idx, xy):
-        op, to = asker.used(transformer, pair, *point)
+        op, to = asker.used(transformer, pair, *point, epoch=epoch)
         if op is None or op.ballpark or (asker.heights and op.hands_on) or not bool(op.holds(asker.lon[i], asker.lat[i])):
             return None
         out.append((op, to))
@@ -1138,7 +1285,7 @@ def _passes(asker, transformer, pair, idx, xy):
     return out
 
 
-def _two_steps(asker, idx, box, wanted) -> list:
+def _two_steps(asker, idx, box, wanted, epoch) -> list:
     """Two steps through a geographic system whose area holds the points: the smallest sum of the stated accuracies.
     The systems are tried at up to eight of the points; the one chosen must pass at all of them."""
     from pyproj import CRS, Transformer
@@ -1155,11 +1302,11 @@ def _two_steps(asker, idx, box, wanted) -> list:
             continue
         try:
             first = Transformer.from_crs(asker.source, middle, always_xy=True)
-            one = _passes(asker, first, (asker.source, middle), idx[few], asker.xy[idx[few]])
+            one = _passes(asker, first, (asker.source, middle), idx[few], asker.xy[idx[few]], epoch)
             if one is None or any(o.accuracy is None for o, _ in one):
                 continue
             second = Transformer.from_crs(middle, asker.target, always_xy=True)
-            two = _passes(asker, second, (middle, asker.target), idx[few], np.array([to for _, to in one]))
+            two = _passes(asker, second, (middle, asker.target), idx[few], np.array([to for _, to in one]), epoch)
         except (ProjError, _Unsettled):
             continue
         if two is None or any(o.accuracy is None for o, _ in two):
@@ -1167,15 +1314,16 @@ def _two_steps(asker, idx, box, wanted) -> list:
         between.append((max(o.accuracy + q.accuracy for (o, _), (q, _) in zip(one, two)), int(info.code), middle, first, second))
     a, b = map(_argument, (asker.source, asker.target), asker.names)
     for _, code, middle, first, second in sorted(between, key=lambda r: r[:2]):
-        one = _passes(asker, first, (asker.source, middle), idx, asker.xy[idx])
-        two = None if one is None else _passes(asker, second, (middle, asker.target), idx, np.array([to for _, to in one]))
+        one = _passes(asker, first, (asker.source, middle), idx, asker.xy[idx], epoch)
+        two = None if one is None else _passes(asker, second, (middle, asker.target), idx, np.array([to for _, to in one]), epoch)
         if two is None or (wanted is not None and any(o.key + q.key != wanted.key for (o, _), (q, _) in zip(one, two))):
             continue
         kinds = {}
         for i, (o, _), (q, to) in zip(idx, one, two):
             kinds.setdefault((o.key, q.key), []).append((i, o, q, to))
         text = tuple(f"Transformer.from_crs({x}, {y}, always_xy=True)" for x, y in ((a, f'"EPSG:{code}"'), (f'"EPSG:{code}"', b)))
-        return [(np.array([i for i, *_ in part]), _Way(text, part[0][1:3], {int(i): to for i, _, _, to in part})) for part in kinds.values()]
+        runs = (first, (asker.source, middle)), (second, (middle, asker.target))
+        return [(np.array([i for i, *_ in part]), _Way(text, part[0][1:3], {int(i): to for i, _, _, to in part}, runs)) for part in kinds.values()]
     return [(idx, None)]
 
 
@@ -1190,8 +1338,16 @@ def _files(grids) -> str:
     return ("the grids " if len(names) > 1 else "the grid ") + " and ".join(names)
 
 
+# These files hold the deformation model of New Zealand, and refer to some thirty others. `pyproj sync --file` takes a part of a name, so this one fetches them all
+WITH_OTHERS = "nz_linz_nzgd2000"
+
+
+def _refers_to_others(g) -> bool:
+    return g.name.startswith(WITH_OTHERS) and g.name.endswith(".json")
+
+
 def _commands(grids) -> str:
-    return " and ".join(f"`pyproj sync --file {g.name}`" for g in grids)
+    return " and ".join(f"`pyproj sync --file {WITH_OTHERS if _refers_to_others(g) else g.name}`" for g in grids)
 
 
 def _urls(grids) -> str:
@@ -1228,7 +1384,7 @@ def _how(op: _Op) -> str:
 
 def _again(op: _Op) -> list:
     """What stands behind a sentence that says to fetch the missing files of an operation."""
-    return [] if op.without_address or op.elsewhere else [_them(op.missing, TEXTS["once_there"])]
+    return [] if op.without_address or op.elsewhere else [TEXTS["fetches_more"]] * any(map(_refers_to_others, op.missing)) + [_them(op.missing, TEXTS["once_there"])]
 
 
 def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) -> tuple:
@@ -1312,7 +1468,7 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
         if not lost:
             return "check_points", more
     if lost:                                                 # nothing converts the height at this place
-        no = [T["none_converts"]] if v.gap is None else [T["gap_converts"].format(alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=_lack(v))]
+        no = [T["none_converts"]] if v.gap is None else [T["gap_converts"].format(alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=_lack(asker, v))]
         return "leave_the_height", (more or [T["uses"].format(**say)]) + [_capital(t) for t in no] + [T["do_not_use"].format(height=_heights_named(asker.target, inside=True))]
     if v.status == "no_datum_change":
         return "none", [T["no_datum_change"]]
@@ -1322,15 +1478,15 @@ def _message(asker, used: _Op, v: _Verdict, outside: bool, idx, way, network) ->
     if v.gap is not None:
         entry = {} if v.gap.side is None else asker.related[0]
         s[-1] = _them(v.gap.op.grids, T["gap" if v.gap.side is None else "gap_related_to" if v.gap.side == "target" else "gap_related_from"]).format(
-            **entry, alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=_lack(v))
+            **entry, alt=v.gap.op.named(), alt_stated=v.gap.op.stated(), files=_files(v.gap.op.grids), lack=_lack(asker, v))
     if read := [g for g in used.grids if g.read_by_proj]:
         s.insert(1, _them(read, T["reads_itself"]))
     return "none", s
 
 
-def _lack(v: _Verdict) -> str:
+def _lack(asker, v: _Verdict) -> str:
     """What the files of an operation that is at hand lack at the point."""
-    return _them(v.gap.op.grids, TEXTS["lacks_part" if v.gap_ends else "lacks_all"])
+    return _them(v.gap.op.grids, TEXTS["lacks_part" if v.gap_ends else "lacks_date" if asker.epoch is not None and v.gap.op.dates else "lacks_all"])
 
 
 def _with_the_place(asker, g, idx):
@@ -1340,7 +1496,7 @@ def _with_the_place(asker, g, idx):
     reason in its points then, and gets the advice "check_points". Nothing else changes. `idx` are the group's points by their place
     among the asker's, None where they have none."""
     T = TEXTS
-    if idx is None or not (g.status == UNDETERMINED or (g.ballpark and g.way is None)) or (g.height and g.kind):      # for a height, `kind` tells of another position
+    if idx is None or g.advice == "ask_with_epoch" or not (g.status == UNDETERMINED or (g.ballpark and g.way is None)) or (g.height and g.kind):      # for a height, `kind` tells of another position
         return g
     advice = "check_points" if g.status == UNDETERMINED else g.advice
     lon, lat, area = asker.lon[idx], asker.lat[idx], asker.parts[0].area_of_use
@@ -1363,7 +1519,7 @@ def _on_the_height(asker, default, used: _Op, idx, beside, way, advice, sentence
     a, b = map(_heights_named, pair)
     sentences = [s.replace(" (undefined)", "") for s in sentences]       # PROJ has no name for the area that several operations have in common
     if used.hands_on:
-        same, number, what, say = _becomes(pair, default.transform(*map(float, asker.xy[idx[0], :2]), 100.0)[2])
+        same, number, what, say = _becomes(pair, _run(default, (*map(float, asker.xy[idx[0], :2]), 100.0), asker.epoch)[2])
         how = "as_it_came" if same and number else "only_the_unit" if same else "not_even_the_unit" if number else "changed_on_the_way"
         head = T["not_converted"].format(a=a, b=b, becomes=T[how].format(**say))
     else:
@@ -1447,7 +1603,7 @@ def _with_code(crs) -> str:
 
 
 # ------------------------------------------------------------------------------------------------------- check
-def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
+def check(source_crs, target_crs, points, tolerance=None, epoch=None) -> CheckResult:
     """Which operation pyproj uses from one system to the other at these points, whether a grid is missing or not
     used, what to do about it, and how many metres lie between that operation and the one with the grid. For systems with
     heights also: whether pyproj converts the height there.
@@ -1461,6 +1617,8 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
 
         r = check(4979, "EPSG:31370+5710", (4.35, 50.85, 100))         # a height above the ellipsoid, to Ostend height
         r.groups[0].height, r.height_change_m                # "not_converted", (None,) without the Belgian geoid file
+
+        r = check(9990, 3812, (4.35, 50.85), epoch=2026.99)  # from ITRF2020, in which coordinates move with the ground
 
     It describes what `pyproj.Transformer.from_crs(source_crs, target_crs, always_xy=True)` does with its default
     settings, in this environment, at these points. QGIS, GDAL, or a Transformer built with other options may
@@ -1482,6 +1640,10 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
     apart, and not whether coordinates are right on the ground. `tolerance`, in metres, asks for a verdict; where there is no
     number, the message sets the stated accuracy against it instead.
 
+    Coordinates in an ITRF, as PPP and Galileo HAS give them, move with the ground, by some centimetres a year. `epoch` is the date they hold
+    for, as a rule that of the measurement: one for all points, a year with decimals. Where the result depends on it and none is given, the status
+    is "undetermined" and the advice "ask_with_epoch": pyproj then takes a date of its own, or another operation, without a warning.
+
     check downloads nothing itself, leaves PROJ's network as it is, on or off, and changes no setting of pyproj.
     Where you have switched the network on, PROJ reads the parts of a grid it needs, as in any transformation.
 
@@ -1496,9 +1658,10 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
         tolerance = float(tolerance)
         if not (math.isfinite(tolerance) and tolerance > 0):
             raise ValueError("tolerance must be a positive number of metres")
+    epoch = _epoch(epoch)
     heights = None
     facts = dict(source_crs=_label(source_crs), target_crs=_label(target_crs), proj_version=pyproj.proj_version_str, pyproj_version=pyproj.__version__,
-                 epsg_version=str(get_database_metadata("EPSG.VERSION")), network_on=bool(is_network_enabled()), points_given=len(xy))
+                 epsg_version=str(get_database_metadata("EPSG.VERSION")), network_on=bool(is_network_enabled()), points_given=len(xy), epoch=epoch)
 
     def unsettled(idx, reason, advice="none"):
         text = reason if reason.startswith("pyproj") else reason[0].upper() + reason[1:]
@@ -1526,7 +1689,8 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
     finite = np.isfinite(xy).all(axis=1)
     asked = np.nonzero(finite)[0]
     asked = asked[_spread(xy[asked, :2], MOST_POINTS)] if len(asked) else asked
-    heights = _kind_of_heights(systems, xy.shape[1] == 3)
+    three = xy.shape[1] == 3
+    heights = _kind_of_heights(systems, three)
     pair, parts, names, hundred = systems, systems, ("source_crs", "target_crs"), None
     if heights:
         parts = [_horizontal(crs) for crs in systems]
@@ -1534,7 +1698,7 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
     if heights == TWO_KINDS and _ends_the_process(systems, parts):
         return nothing(TEXTS["not_asked"])
     if heights not in (None, TWO_KINDS):                     # the answer is that for the two horizontal parts, wherever pyproj puts the points in the same place
-        same, hundred = _itself(systems, parts, xy[asked])
+        same, hundred = _itself(systems, parts, xy[asked], epoch if any(map(_moves, systems)) else None)
         if same:
             pair, names = parts, tuple(name if _height_system(crs) is None else f"CRS({name}).to_2d()" for name, crs in zip(names, systems))
     source, target = pair
@@ -1546,7 +1710,8 @@ def check(source_crs, target_crs, points, tolerance=None) -> CheckResult:
     found, asker = [] if finite.all() else [(unsettled(np.nonzero(~finite)[0], TEXTS["not_finite"], "check_points"), None, None)], None
     if len(asked):
         try:
-            asker = _Asker(source, target, xy[asked] if heights == TWO_KINDS else xy[asked, :2], parts, heights == TWO_KINDS, names)
+            asker = _Asker(source, target, xy[asked] if heights == TWO_KINDS else xy[asked, :2], parts, heights == TWO_KINDS, names, epoch)
+            asker.many, asker.three = len(xy) > 1, three
             found += [(replace(g, points=tuple(asked[list(g.points)].tolist())), route, np.array(g.points)) for g, route in _groups(asker, default, unsettled, facts["network_on"])]
         except _Unsettled as e:
             found.append((unsettled(asked, str(e)), None, None))
@@ -1689,17 +1854,24 @@ def _no_value(grids, ends=False) -> str:
 
 def _groups(asker, default, unsettled, network) -> list:
     """The groups of the asker's points, by their place among them, each with the other route for its points."""
-    out, failed, nowhere, by_op = [], [], [], {}
+    out, failed, nowhere, by_op, asks = [], [], [], {}, {}
+    runs = ((default, (asker.source, asker.target)),)
+    does = asker.by_date(runs, np.arange(len(asker.xy)))
     for i in range(len(asker.xy)):
         if not (math.isfinite(asker.lon[i]) and math.isfinite(asker.lat[i])):
             nowhere.append(i)
             continue
         op, to = asker.used(default, (asker.source, asker.target), *asker.xy[i])
-        if op is None:
+        instead = asker.without_date(runs, i) if does.counts[i] else None
+        if instead and asker.epoch is None and (op is None or op.holds(asker.lon[i], asker.lat[i])):
+            asks.setdefault(instead, []).append(i)
+        elif op is None:
             failed.append(i)
         else:
             asker.in_use[i] = to
-            by_op.setdefault(op.key, (op, []))[1].append(i)
+            by_op.setdefault((op.key, instead), (op, instead, []))[2].append(i)
+    for instead, idx in asks.items():
+        out.append((unsettled(idx, " ".join(_ask_for_the_date(asker, instead, does.of(idx), idx))[:-1], "ask_with_epoch"), None))
     if nowhere:
         out.append((unsettled(nowhere, TEXTS["no_place"].format(points=_these(nowhere))), None))
     if failed:
@@ -1715,23 +1887,26 @@ def _groups(asker, default, unsettled, network) -> list:
         if failed:
             out.append((unsettled(failed, TEXTS["no_coordinates"].format(points=_these(failed), why=why)), None))
     same = {}
-    for op, idx in by_op.values():
+    for op, instead, idx in by_op.values():
         idx = np.array(idx)
         outside = np.zeros(len(idx), bool) if op.box is None else ~op.holds(asker.lon[idx], asker.lat[idx])
         flag = dict(zip(idx.tolist(), outside.tolist()))
         parts = asker.by_place(idx) if op.changes_datum else [(idx, ())]
         for part, found in parts:
-            for i, v in zip(part, _settle(asker, op, part, found)):
-                key = (op.key, v.status, flag[int(i)], v.lacks, v.gap_ends) + tuple(c and (c.op.key, c.side) for c in (v.alternative, v.missing, v.gap))
-                same.setdefault(key, (op, v, flag[int(i)], []))[3].append(int(i))
-    for op, v, outside, idx, beside in ((*g[:3], *part) for g in same.values() for part in _by_position(asker, *g[:2], np.array(sorted(g[3])))):
+            verdicts = _settle(asker, op, part, found)
+            for i, v, needs in zip(part, verdicts, _alternatives_by_date(asker, part, verdicts)):
+                key = (op.key, instead, needs, v.status, flag[int(i)], v.lacks, v.gap_ends) + tuple(c and (c.op.key, c.side) for c in (v.alternative, v.missing, v.gap))
+                same.setdefault(key, (op, v, flag[int(i)], instead, []))[4].append(int(i))
+    for op, v, outside, instead, idx, beside in ((*g[:4], *part) for g in same.values() for part in _by_position(asker, *g[:2], np.array(sorted(g[4])))):
         ways = [(idx, None)]
         if (op.ballpark or v.status == "better_installed") and not (asker.heights and op.ballpark):              # there the pair without heights has the position
             wanted = v.alternative.op if v.status == "better_installed" else None
             ways = _find_way(asker, idx, wanted)
             if (op.ballpark or op.hands_on) and wanted is not None and any(w is None for _, w in ways):        # not that one: then any that passes
                 ways = _find_way(asker, idx, None)
-        for part, way in ways:
+            if asker.when != asker.epoch:                    # none was found without a date: one can need it
+                ways = [w for part, way in ways for w in ([(part, way)] if way is not None else _find_way(asker, part, None if op.ballpark or op.hands_on else wanted, asker.when))]
+        for part, way, way_does in _ways_by_date(asker, ways):
             advice, sentences = _message(asker, op, v, outside, part, way, network)
             route = _route(asker, op, v, way, network)
             if asker.heights:
@@ -1740,6 +1915,10 @@ def _groups(asker, default, unsettled, network) -> list:
                     route = _Route(none=TEXTS["none_beside_" + beside[0]])
                 elif op.ballpark or (beside and beside[0] == APART):
                     route = _beside_route(asker, part)
+            said, counts = _on_the_date(asker, part, instead, does.of(part), v, way, way_does, route)
+            sentences += said
+            if counts and asker.epoch is None and route.none is None:
+                route = _Route(none=TEXTS["none_needs_date"])
             other = v.alternative
             names = {} if other is None or other.side is None else {other.side + "_crs": asker.related[0]["related"]}
             gives = None if way is None else way.gives.public() if len(way.code) == 1 else _joined(way.gives)
@@ -1747,6 +1926,107 @@ def _groups(asker, default, unsettled, network) -> list:
                                advice, " ".join(sentences), way.code if way else None, gives, height=(NOT_CONVERTED if op.hands_on else CONVERTED) if asker.heights else None)
             out.append((group, route))
     return out
+
+
+# ------------------------------------------------------------------------------------------------- the date
+def _alternatives_by_date(asker, idx, verdicts) -> list:
+    """For each of these points whether the date counts for the alternative of its verdict. One whose file is missing cannot be run: there the dates in its definition tell."""
+    out = [False] * len(idx)
+    for c in {id(v.alternative): v.alternative for v in verdicts if v.alternative is not None and asker.moving}.values():
+        at = [k for k, v in enumerate(verdicts) if v.alternative is c]
+        for k, counts in zip(at, [bool(c.op.dates)] * len(at) if c.run is None or c.op.missing else asker.by_date(((c.run, None),), idx[at], c.side).counts.tolist()):
+            out[k] = counts
+    return out
+
+
+def _ways_by_date(asker, ways):
+    """The ways, their points split by whether the date counts for the way, and what it does there."""
+    for idx, way in ways:
+        does = asker.by_date(way.runs, idx) if way is not None else None
+        if does is None or does.counts.all() or not does.counts.any():
+            yield idx, way, does
+        else:
+            for which in (does.counts, ~does.counts):
+                yield idx[which], way, does.of(which)
+
+
+def _ask_for_the_date(asker, instead, does, idx) -> list:
+    """The sentences where the result of the operation in use depends on the date, and none was given."""
+    T = TEXTS
+    makes = _makes("as_an_example", does, idx, year=f"{asker.when:g}") if (does.metres > SAME_M).any() else ""
+    return [T["needs_date"].format(moving=_called_moving(asker)), _without_the_date("one", instead, makes), T["ask_with_epoch"].format(with_the_date=T["with_the_date"])]
+
+
+def _on_the_date(asker, idx, instead, does, v, way, way_does, route) -> tuple:
+    """The sentences on the date for a group that has an operation, and whether the date counts for one of the two routes that are compared. `instead` and `does`
+    are about the operation in use: what pyproj takes without the date, None where it plays no part, and what that makes. Of the other routes the message
+    names, the way, the pair without heights and the alternative, the first for which it counts gets a sentence."""
+    T, given = TEXTS, None if asker.asked is None else f"{asker.asked:.10g}"
+    if not asker.moving and given is None:
+        return [], False
+    others, alt = [], v.alternative
+    if way is not None:
+        others.append((T["the_way_above"], way.runs, dict(), way_does, route.to is way.to))
+    if route.beside:
+        others.append((T["the_pair_without_heights"], ((asker._flat, asker.parts),), dict(flat=True), None, True))
+    if alt is not None and alt.run is not None and not alt.op.missing:
+        pair = tuple(asker.related[2] if alt.side == name else crs for name, crs in (("source", asker.source), ("target", asker.target)))
+        others.append((_capital(alt.op.named()), ((alt.run, pair),), dict(side=alt.side), None, route.to is asker.other))
+    counts, other = instead is not None, None
+    for called, runs, how, seen, compared in others:
+        seen = seen or asker.by_date(runs, idx, **how)
+        if seen.counts.any():
+            other, counts = other or (called, runs, how, seen), counts or compared
+    lost = T["the_missing_one"].format(grids="grids" if len(alt.op.missing) > 1 else "grid") if asker.moving and alt is not None and alt.op.missing and alt.op.dates else None
+    if given is None:
+        route = other[0] if other else lost
+        return [T["route_needs_date"].format(route=route, moving=_called_moving(asker), with_the_date=T["with_the_date"])] if route else [], counts
+
+    x = "x, y, z" if asker.three else "x, y"
+    say, s = dict(epoch=given, points=_these(idx), example=f"{x}, t = transformer.transform({x}, tt={f'[{given}] * len(x)' if asker.many else given})"), []
+    if instead is not None:
+        s += [T["holds_for"].format(**say), _without_the_date("it", instead, _makes("that_makes", does, idx))]
+    if other:
+        called, runs, how, seen = other
+        say.update(route=called, both=T["both_steps"] if len(runs) > 1 else "")
+        if s:
+            number = _makes(None, seen, idx)
+            s.append(T["route_too" if number else "route_too_unmeasured"].format(**say, number=number))
+        else:
+            s += [T["route_holds_for"].format(**say), _without_the_date("it", asker.without_date(runs, idx[0], **how), _makes("that_makes", seen, idx))]
+    if s:
+        return s, True
+    s = [T["date_no_part_but" if lost else "date_no_part"].format(**say, alt=lost and lost[0].lower() + lost[1:])]
+    if any(_is(crs, "EPSG:4326") or _is_based_on(crs, "EPSG:4326") for crs in asker.parts):
+        s.append(T["all_of_wgs_84"])
+    elif len(asker.moving) == 1:
+        s.append(T["movement_left_out"].format(moving=_called_moving(asker), still=next(_datum_called(crs) for crs in asker.parts if crs is not asker.moving[0])))
+    return s, False
+
+
+def _called_moving(asker) -> str:
+    """The system or the two whose coordinates move with the ground."""
+    return " and ".join(dict.fromkeys(map(_datum_called, asker.moving)))
+
+
+def _without_the_date(one, instead, makes) -> str:
+    """What pyproj does without a date, and what that makes."""
+    name, dates = instead
+    if name == ():
+        return TEXTS["without_nothing"].format(one=one)
+    key = "without_another" if name else "without_references" if len(dates) > 1 else "without_reference"
+    return TEXTS[key].format(one=one, op=name, dates=" and ".join(f"{d:.10g}" for d in dates), makes=makes)
+
+
+def _makes(text, does, idx, **more) -> str:
+    """How many metres the date makes at these points, in one of TEXTS or as a number alone; nothing where they cannot be told."""
+    if not np.isfinite(does.metres).all():
+        return ""
+    low, high = _m(does.metres.min()), _m(does.metres.max())
+    number = low if low == high else TEXTS["low_to_high"].format(low=low, high=high)
+    if text is None:
+        return number
+    return TEXTS[text].format(number=number, points=_these(idx), **more) + (TEXTS["and_in_the_height"].format(number=_m(does.up.max())) if (does.up > SAME_M).any() else "")
 
 
 # ------------------------------------------------------------------------------------------------- the metres
@@ -1777,6 +2057,27 @@ class _Ruler:
             out[ok] = self.geod.inv(*(v[ok, k].tolist() for v in (p, q) for k in (0, 1)))[2]
         return out
 
+    def turned_back(self, xy) -> tuple:
+        """Results in the target system as places in degrees, and by how many metres the way there and back moves each of them."""
+        back = self.run(self.back, xy)
+        with np.errstate(invalid="ignore"):
+            return back * self.unit, (self.run(self.forth, back) - xy) * self.metres
+
+    def moved(self, first, second, side) -> tuple:
+        """For two results of one route at the same points, rows of x, y and a height if there is one: whether they lie more than SAME_M apart, and how many
+        metres they do, in the position and in the height. Where PROJ's inverse is not good enough the coordinates tell whether, and the number is nan."""
+        a, b, metres = first[:, :2], second[:, :2], np.full(len(first), math.nan)
+        with np.errstate(invalid="ignore"):
+            up = np.abs(second[:, 2] - first[:, 2]) * abs(_up(self.asker.target)) if first.shape[1] > 2 else np.zeros(len(first))
+            far = np.hypot(*(a - b).T) * self.metres > SAME_M
+            if side == "target":                             # results in the related system, in degrees
+                metres = self.between(a, b)
+            elif self.back is not None:
+                (p, there), (q, here) = self.turned_back(a), self.turned_back(b)
+                metres = np.where(np.hypot(*(there - here).T) <= ALLOWANCE_M / 2, self.between(p, q), math.nan)
+            far = np.where(np.isfinite(metres), metres > SAME_M, far) | (up > SAME_M) | (np.isfinite(a).all(axis=1) != np.isfinite(b).all(axis=1))
+        return far, np.round(metres, 6), np.round(up, 6)
+
     def places(self, idx, route) -> tuple:
         """Where the two results lie for each of these points, in degrees, and which of them can be compared. Two signs tell that
         PROJ's inverse is not good enough: the way there and back moves the two by different amounts, or it leads elsewhere."""
@@ -1786,12 +2087,11 @@ class _Ruler:
             second = self.run(self.forth, second / self.unit)
         here = np.column_stack([self.asker.lon[idx], self.asker.lat[idx]])
         places, moved, near = [], [], []
-        for xy in (first, second):
-            back = self.run(self.back, xy)
+        for place, off in map(self.turned_back, (first, second)):
+            moved.append(off)
+            places.append(place)
             with np.errstate(invalid="ignore"):
-                moved.append((self.run(self.forth, back) - xy) * self.metres)
-                places.append(back * self.unit)
-                near.append(self.between(places[-1] + (self.greenwich, 0.0), here) <= FAR_M)
+                near.append(self.between(place + (self.greenwich, 0.0), here) <= FAR_M)
         with np.errstate(invalid="ignore"):
             good = near[0] & near[1] & (np.hypot(*(moved[0] - moved[1]).T) <= ALLOWANCE_M / 2)
         return places[0], places[1], good, np.isfinite(second).all(axis=1)
@@ -1820,6 +2120,9 @@ def _in_metres(asker, found, given, sampled, tolerance) -> tuple:
                    for ok, there in zip(np.isfinite(position[at]), value)]
             if route.side is not None:
                 allowance[at] += entry["position_m"]         # as for a distance: what the two systems can differ
+            elif not all(op.grids for op in route.ops):      # without a grid the other route is itself only as good as it is stated
+                stated = _stated(route.ops)
+                allowance[at] += math.inf if stated is None else stated
         for i, w in zip(at.tolist(), why):
             reason[i] = w
 
@@ -1848,7 +2151,7 @@ def _in_metres(asker, found, given, sampled, tolerance) -> tuple:
             more.update(kind=WITH_GRID if _grids(route.ops) else WITHOUT_GRID, allowance_m=ALLOWANCE_M, relative_to=_relative_to(route.ops))
             words = _metres_in_words(g, route, related, position[at], distance[inside])
             if tolerance is not None:
-                words += _verdicts_in_words(related, *numbers, tolerance, sampled) + _sentences(_way_against(g, tolerance))
+                words += _verdicts_in_words(related, route, *numbers, tolerance, sampled) + _sentences(_way_against(g, tolerance))
         elif tolerance is not None:
             first, *rest = [T["no_verdict"]] if g.status == UNDETERMINED else _stated_against(g, tolerance) + _way_against(g, tolerance)
             words = [T["for_tolerance"].format(tolerance=f"{tolerance:g} m", said=first), *_sentences(rest)]
@@ -1881,8 +2184,13 @@ def _grids(ops) -> tuple:
 def _relative_to(ops) -> RelativeTo:
     paths = {name: path for op in ops for name, path in op.paths.items()}
     grids = tuple(GridRead(g.name, _sha256(paths[g.name]) if g.installed else None, None if g.installed else g.url) for g in _grids(ops))
+    return RelativeTo(" + ".join(n for op in ops for n in op.names), _stated(ops), grids)
+
+
+def _stated(ops) -> float | None:
+    """The stated accuracy of the operations of a route together, None if one of them has none."""
     accuracy = [op.accuracy for op in ops]
-    return RelativeTo(" + ".join(n for op in ops for n in op.names), None if None in accuracy else round(sum(accuracy), 6), grids)
+    return None if None in accuracy else round(sum(accuracy), 6)
 
 
 def _sha256(path) -> str:
@@ -1938,16 +2246,19 @@ def _metres_in_words(g, route, entry, position, distance) -> list:
     return s
 
 
-def _verdicts_in_words(entry, position, allowance, distance, apart, tolerance, sampled) -> list:
+def _verdicts_in_words(entry, route, position, allowance, distance, apart, tolerance, sampled) -> list:
     """The verdicts of a group that has numbers, in sentences."""
-    T, say = TEXTS, {}
+    T, say, stated = TEXTS, {}, _stated(route.ops)
+    of_itself = entry is None and not all(op.grids for op in route.ops)         # the verdict on the position allows for what the other route is stated at
     for what, numbers, extra, unit in (("position", position, allowance, "points"), ("distance", distance, apart, "pairs")):
         many = len(numbers) > 1
         with np.errstate(invalid="ignore"):
             beyond = int((np.abs(numbers) - extra > tolerance).sum())
         why = ("why_missing" if np.isnan(numbers).any() else "why_close" if entry is None else "why_close_related") if len(numbers) else "why_too_many" if sampled else "why_one_point"
+        if why == "why_close" and what == "position" and of_itself:
+            why = "why_way_not_stated" if stated is None else "why_close_way"
         say[what] = T[_judge(numbers, extra, tolerance)].format(
-            why=T[why].format(most=MOST_POINTS),
+            why=T[why].format(most=MOST_POINTS, accuracy=stated, route=T["way_above" if route.is_the_way else "other_route"]),
             all_of=T["all_" + unit] if many else "", some_of=T[f"some_{unit}_beyond"].format(k=beyond, n=len(numbers)) if many else "")
     s = [T["verdicts"].format(tolerance=f"{tolerance:g} m", **say)]
     if entry is not None:
@@ -1967,7 +2278,7 @@ def _stated_against(g, tolerance, short="") -> list:
         return [T["stated_elsewhere" + short].format(points=_these(g.points))]
     size = ("within it", "more than that") if short else ("within it", "more")
     said = [T["stated" + short].format(accuracy=g.operation.accuracy_m, size=size[_more(g.operation, tolerance)])]
-    if g.status == "grid_missing":
+    if g.status == "grid_missing" and not _needs_the_date(g):
         lost = [f for f in g.alternative.grids if not (f.installed or f.read_by_proj)]
         said.append(T["stated_with_grid" + short].format(grids="grids" if len(lost) > 1 else "grid", accuracy=g.alternative.accuracy_m, size=size[_more(g.alternative, tolerance)]))
     return said + [T["estimate" + short]]
@@ -1975,12 +2286,17 @@ def _stated_against(g, tolerance, short="") -> list:
 
 def _way_against(g, tolerance, short="") -> list:
     """The same for the way around a ballpark operation, where the message names one."""
-    if not (g.ballpark and g.way):
+    if not (g.ballpark and g.way) or _needs_the_date(g, TEXTS["the_way_above"]):
         return []
     if g.way_gives.accuracy_m is None:
         return [TEXTS["way_not_stated" + short]]
     size = ("within it", "more than that") if short else ("within the tolerance", "more than the tolerance")
     return [TEXTS["way_stated" + short].format(accuracy=g.way_gives.accuracy_m, size=size[_more(g.way_gives, tolerance)])]
+
+
+def _needs_the_date(g, route="") -> bool:
+    """Whether the message of a group asks for the date, for the route it begins that sentence with if one is named."""
+    return route + TEXTS["route_needs_date"].split("{moving}")[0].split("{route}")[1] in g.message
 
 
 def _more(op: CheckOperation, tolerance) -> bool:

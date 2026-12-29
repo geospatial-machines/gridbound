@@ -194,7 +194,7 @@ def test_the_tool_that_fetches_the_grids_asks_for_every_grid_with_its_hash():
     fg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fg)
     files = {url.rsplit("/", 1)[-1]: (folder, sha) for folder, url, sha in fg.wanted()}
-    assert len(files) == 35                                                 # 27 grids of the release, six more for the tests, two of Natural Earth
+    assert len(files) == 36                                                 # 27 grids of the release, seven more for the tests, two of Natural Earth
     assert all(len(sha) == 64 for _, sha in files.values())
     for f in SHIPPED.glob("*.gbt"):
         grid = read_header(f)["reference"]["grid"]

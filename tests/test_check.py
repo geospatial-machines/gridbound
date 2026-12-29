@@ -626,7 +626,8 @@ def test_a_zero_of_nadcon_5_is_a_value(only_grids, tmp_path):
     assert moved == pytest.approx((-0.646417, 0.134457), abs=2e-6)       # the sum of the five
     back = check(6318, 4267, MISSOURI).groups[0]
     assert (back.status, back.no_grid_value, back.advice) == ("grid_used", False, "none")
-    way = one(4152, 8990, *MISSOURI)                         # NAD83(HARN) to ITRF90: a ballpark operation, and the way around it goes through that file; the next one is stated at 3 m
+    asks, way = one(4152, 8990, *MISSOURI), check(4152, 8990, MISSOURI, epoch=2027).groups[0]     # NAD83(HARN) to ITRF90: a ballpark operation, and the way around it goes through that file; the next one is stated at 3 m
+    assert asks.way_gives == way.way_gives and asks.kind is None                                 # ITRF90 moves, so the way has a number only with a date
     assert way.ballpark and way.way_gives.name.startswith("NAD83(HARN) to NAD83(FBN) (1) + ") and way.way_gives.accuracy_m < 0.2 and way.kind == "computed with the grid"
 
 
@@ -1552,7 +1553,7 @@ def test_the_words_about_proj_pyproj_and_epsg(only_grids):
     read.update({c.__name__: c.__doc__ for c in (_check.CheckResult, _check.CheckGroup, _check.CheckOperation, _check.GridFile, _check.GridRead, _check.RelativeTo)})
     read["USE.md"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## Which operation do I get")
     read["USE.md, the server"] = section((ROOT / "docs" / "USE.md").read_text(encoding="utf-8"), "## The tools of the MCP server")
-    for heading in ("## 0.5.0", "## 0.4.1", "## 0.4.0", "## 0.3.1", "## 0.3.0"):
+    for heading in ("## 0.6.0", "## 0.5.0", "## 0.4.1", "## 0.4.0", "## 0.3.1", "## 0.3.0"):
         read[f"CHANGELOG.md, {heading}"] = section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), heading)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     read["README.md"] = readme[:readme.index("distance_bound")]
