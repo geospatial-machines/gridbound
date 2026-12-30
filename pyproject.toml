@@ -39,7 +39,7 @@ Changelog = "https://github.com/geospatial-machines/gridbound/blob/main/CHANGELO
 build = ["tifffile>=2023.1", "imagecodecs>=2023.1", "pyshp>=2.3", "pillow>=9", "mpmath>=1.3"]
 # the MCP server over stdio (gridbound-mcp); it holds no language model
 mcp = ["mcp>=1.2"]
-test = ["pytest>=7", "tifffile>=2023.1", "imagecodecs>=2023.1", "pyshp>=2.3", "pillow>=9", "mpmath>=1.3"]
+test = ["pytest>=7", "tifffile>=2023.1", "imagecodecs>=2023.1", "pyshp>=2.3", "pillow>=9", "mpmath>=1.3", "geopandas>=1.0"]
 
 [project.scripts]
 gridbound = "gridbound.cli:main"
