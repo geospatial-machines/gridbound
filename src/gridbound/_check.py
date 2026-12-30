@@ -153,7 +153,9 @@ TEXTS = {
     "not_described": "pyproj does not describe the operation it used at {points}",
     "sample": "{asked:,} of the {given:,} points were asked, spread over the area; the result says nothing about the others, and has no number for them.",
     # the date the coordinates hold for: it counts, and none was given
-    "needs_date": "The result depends on the date the coordinates{of} hold for, as a rule the date of the measurement, and none was given.",
+    "needs_date": "The result depends on the date the coordinates{of} hold for, as a rule {rule}, and none was given.",
+    "rule_moving": "the date of the measurement",
+    "rule_still": "the one that comes with them, such as 2010.0 for NAD83(2011)",
     "without_reference": "Without {one} pyproj takes the reference date of the operation, {dates}, and gives no warning{makes}.",
     "without_references": "Without {one} pyproj takes the reference dates of its steps, {dates}, and gives no warning{makes}.",
     "without_another": "Without {one} pyproj takes another operation, {op}, and gives no warning{makes}.",
@@ -161,7 +163,7 @@ TEXTS = {
     "as_an_example": "; for {year}, as an example, that makes {number} at {points}",
     "ask_with_epoch": "Ask again {with_the_date}.",
     "with_the_date": "with that date as a year with decimals, as in epoch=2026.99",
-    "route_needs_date": "{route} depends on the date the coordinates{of} hold for, as a rule the date of the measurement, and none was given: ask again {with_the_date}.",
+    "route_needs_date": "{route} depends on the date the coordinates{of} hold for, as a rule {rule}, and none was given: ask again {with_the_date}.",
     "rates_between": "PROJ lists neither system as one in which coordinates move with the ground, but it applies yearly rates between them.",
     "the_way_above": "The way above",
     "the_pair_without_heights": "The pair without heights",
@@ -1958,8 +1960,8 @@ def _ask_for_the_date(asker, instead, does, idx) -> list:
     """The sentences where the result of the operation in use depends on the date, and none was given."""
     T = TEXTS
     makes = _makes("as_an_example", does, idx, year=f"{asker.when:g}") if (does.metres > SAME_M).any() else ""
-    of, why = _which_coordinates(asker)
-    return [T["needs_date"].format(of=of), *why, _without_the_date("a date" if why else "one", instead, makes), T["ask_with_epoch"].format(with_the_date=T["with_the_date"])]
+    of, rule, why = _which_coordinates(asker)
+    return [T["needs_date"].format(of=of, rule=rule), *why, _without_the_date("a date" if why else "one", instead, makes), T["ask_with_epoch"].format(with_the_date=T["with_the_date"])]
 
 
 def _on_the_date(asker, idx, instead, does, v, way, way_does, route) -> tuple:
@@ -1982,8 +1984,8 @@ def _on_the_date(asker, idx, instead, does, v, way, way_does, route) -> tuple:
             other, counts = other or (called, runs, how, seen), counts or compared
     lost = T["the_missing_one"].format(grids="grids" if len(alt.op.missing) > 1 else "grid") if alt is not None and alt.op.missing and alt.op.dates else None
     if given is None:
-        route, (of, why) = other[0] if other else lost, _which_coordinates(asker)
-        return [T["route_needs_date"].format(route=route, of=of, with_the_date=T["with_the_date"]), *why] if route else [], counts
+        route, (of, rule, why) = other[0] if other else lost, _which_coordinates(asker)
+        return [T["route_needs_date"].format(route=route, of=of, rule=rule, with_the_date=T["with_the_date"]), *why] if route else [], counts
 
     x = "x, y, z" if asker.three else "x, y"
     say, s = dict(epoch=given, points=_these(idx), example=f"{x}, t = transformer.transform({x}, tt={f'[{given}] * len(x)' if asker.many else given})"), []
@@ -2013,8 +2015,9 @@ def _called_moving(asker) -> str:
 
 
 def _which_coordinates(asker) -> tuple:
-    """For a sentence that asks for the date: the system or the two whose coordinates move with the ground, and nothing more; or where neither does the sentence that says why."""
-    return (f" in {_called_moving(asker)}", []) if asker.moving else ("", [TEXTS["rates_between"]])
+    """For a sentence that asks for the date: the system or the two whose coordinates move with the ground, which date that is as a rule, and nothing more; or where neither does
+    the date that such coordinates come with, whenever they were measured, and the sentence that says why it is asked for."""
+    return (f" in {_called_moving(asker)}", TEXTS["rule_moving"], []) if asker.moving else ("", TEXTS["rule_still"], [TEXTS["rates_between"]])
 
 
 def _without_the_date(one, instead, makes) -> str:

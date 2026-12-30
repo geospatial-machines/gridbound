@@ -193,24 +193,38 @@ def test_yearly_rates_between_two_systems_that_do_not_move(name, only_grids):
 
 
 def test_the_way_between_two_systems_that_do_not_move(only_grids):
-    """From NAD83(2011) to NAD83(CSRS)v4 the way around the ballpark operation goes through ITRF96. Without a date it was 0.237 m from the operation in use, with one it is 0.058 m."""
+    """From NAD83(2011) to NAD83(CSRS)v4 the way around the ballpark operation goes through ITRF96. Without a date it was 0.237 m from the operation in use, with one it is 0.030 or 0.058 m."""
     only_grids()
     point = (-68, 46.5)
     r, g = one(6318, 8246, point, tolerance=0.2)
     assert (r.status, g.advice, r.position_verdict) == ("grid_missing", "avoid_ballpark", "not shown") and r.position_difference_m == (None,) and "The way above is stated at" not in g.message
-    assert (" The way above depends on the date the coordinates hold for, as a rule the date of the measurement, and none was given: ask again with that date as a year with decimals, "
+    assert (" The way above depends on the date the coordinates hold for, as a rule the one that comes with them, such as 2010.0 for NAD83(2011), and none was given: ask again with that date as a year with decimals, "
             f"as in epoch=2026.99. {BETWEEN} ") in g.message and r.position_reason == (_check.TEXTS["none_needs_date"],)
     r, g = one(6318, 8246, point, 2027, 0.2)
     first, second = (eval(code, {"Transformer": Transformer}) for code in g.way)
     direct, places = Transformer.from_crs(6318, 8246, always_xy=True).transform(*point), []
-    for date in ({}, dict(tt=2027)):
+    for date in ({}, dict(tt=2010), dict(tt=2027)):
         x, y, *t = first.transform(*point, **date)
         places.append(second.transform(x, y, **date)[:2])
-    apart = [Geod(ellps="GRS80").inv(*p, *q)[2] for p, q in ((direct, places[0]), (direct, places[1]), places)]
-    assert apart == pytest.approx([0.237, 0.058, 0.220], abs=0.0006)              # the first two stand in the change log
-    assert r.position_difference_m == (pytest.approx(apart[1], abs=1e-5),) and r.position_verdict == "within" and said(g.message) == ("way", "1997, 2010 and 2015", (pytest.approx(apart[2], abs=0.0006),))
+    apart = [Geod(ellps="GRS80").inv(*p, *q)[2] for p, q in (*((direct, place) for place in places), places[::2])]
+    assert apart == pytest.approx([0.237, 0.030, 0.058, 0.220], abs=0.0006)       # the first three stand in the change log
+    assert r.position_difference_m == (pytest.approx(apart[2], abs=1e-5),) and r.position_verdict == "within" and said(g.message) == ("way", "1997, 2010 and 2015", (pytest.approx(apart[3], abs=0.0006),))
     d = ms.check_transformation(6318, 8246, [[point[0] + 1e-7 * k, point[1]] for k in range(1200)], tolerance=0.05, epoch=2026.99)          # one of the longest answers there is
     assert len(d["groups"]) == 1 and len(json.dumps(d, indent=2)) < 4000 and d["groups"][0]["relative_to"] == {"operation": "as way_gives"}
+
+
+def test_the_date_that_comes_with_the_coordinates(only_grids):
+    """From NAD83(PA11) to NAD83(2011) in Hawaii. Coordinates in both come with 2010.0, whenever they were measured. For that date pyproj gives what it gives without one, and for the
+    date of a measurement another place. So the sentence does not ask for that."""
+    only_grids()
+    point = (-157.8, 21.3)
+    assert by_pyproj(6322, 6318, [point], 2010) == pytest.approx([0], abs=1e-6) and by_pyproj(6322, 6318, [point], 2027) == pytest.approx([1.372], abs=0.0006)
+    r, g = one(6322, 6318, point, tolerance=0.2)
+    assert (r.status, g.advice) == ASK and "of the measurement" not in g.message and g.message.startswith(
+        f"The result depends on the date the coordinates hold for, as a rule the one that comes with them, such as 2010.0 for NAD83(2011), and none was given. {BETWEEN} Without a date ")
+    for epoch, makes in ((2010, 0), (2027, 1.372)):
+        assert said(one(6322, 6318, point, epoch)[1].message) == ("result", "2010", (pytest.approx(makes, abs=0.0006),))
+    assert " for 2010 what it gives without a date, and for 2027 a place 1.372 m away." in (ROOT / "docs/USE.md").read_text(encoding="utf-8")
 
 
 def test_the_date_can_be_the_reference_date(only_grids):
@@ -393,7 +407,7 @@ def test_the_examples_in_the_documents(only_grids, capsys):
     exec(section(changes, "## 0.6.0").split("```python\n")[1].split("```")[0], names)
     assert names["r"].groups[0].message == r.groups[0].message and " that makes 0.284 m at this point." in r.groups[0].message
     if not BEFORE_9_8:                                       # GR96(2021) is not in the database of PROJ 9.5.1
-        assert by_pyproj(10414, 10959, [(-50, 65)], 2027) == pytest.approx([0.29], abs=0.005) and "that makes 0.29 m for a measurement of 2027 (EPSG:10414 and 10959, " in part
+        assert by_pyproj(10414, 10959, [(-50, 65)], 2027) == pytest.approx([0.29], abs=0.005) and "that makes 0.29 m for a date of 2027 (EPSG:10414 and 10959, " in part
     points = dict(zip(("Brussels", "Sydney", "Perth"), (said(check(9990 if a == 3812 else 9000, a, p).groups[0].message)[2][0] / years for a, p, years in ((3812, BRUSSELS, 10), (7844, SYDNEY_AND_PERTH[0], 5), (7844, SYDNEY_AND_PERTH[1], 5)))))
     assert points["Brussels"] == pytest.approx(0.024, abs=0.0005) and 0.055 < points["Sydney"] < points["Perth"] < 0.075          # "2.4 cm a year in Brussels, and 6 to 7 cm in Perth and Sydney"
 

@@ -25,7 +25,7 @@ r.groups[0].message  # how to give pyproj the same date, and that it makes 0.284
 
 - **0.4.1 and 0.5.0,** from EPSG:9990 to EPSG:3812 in Brussels: "the operation in use is stated at 0.1 m, which is within it". With the date of a measurement of 2027 pyproj gives another place, 0.285 m away.
 - **0.3.0 to 0.5.0,** from EPSG:9000 to EPSG:3006 in Sweden: the position "beyond" the tolerance, and "within" it once the file that `check` names was fetched. pyproj still gave the same coordinates, 0.894 m from those it gives with a date of 2027.
-- **0.3.0 to 0.5.0,** between two systems that do not move. PROJ goes from one to the other through an ITRF for some of them, and without a date it takes each step at its own reference date. From EPSG:6318 to EPSG:8246, NAD83(2011) to NAD83(CSRS)v4, at 68° W, 46.5° N, the position was "beyond" the tolerance, 0.237 m from the way that `check` names. With a date of 2027 in both steps of that way it is 0.058 m.
+- **0.3.0 to 0.5.0,** between two systems that do not move. PROJ goes from one to the other through an ITRF for some of them, and without a date it takes each step at its own reference date. From EPSG:6318 to EPSG:8246, NAD83(2011) to NAD83(CSRS)v4, at 68° W, 46.5° N, the position was "beyond" the tolerance, 0.237 m from the way that `check` names. With a date in both steps of that way it is 0.030 m for 2010, the date that NAD83(2011) comes with, and 0.058 m for 2027.
 
 **Two more repairs:**
 
