@@ -153,7 +153,7 @@ TEXTS = {
     "not_described": "pyproj does not describe the operation it used at {points}",
     "sample": "{asked:,} of the {given:,} points were asked, spread over the area; the result says nothing about the others, and has no number for them.",
     # the date the coordinates hold for: it counts, and none was given
-    "needs_date": "The result depends on the date the coordinates in {moving} hold for, as a rule the date of the measurement, and none was given.",
+    "needs_date": "The result depends on the date the coordinates{of} hold for, as a rule the date of the measurement, and none was given.",
     "without_reference": "Without {one} pyproj takes the reference date of the operation, {dates}, and gives no warning{makes}.",
     "without_references": "Without {one} pyproj takes the reference dates of its steps, {dates}, and gives no warning{makes}.",
     "without_another": "Without {one} pyproj takes another operation, {op}, and gives no warning{makes}.",
@@ -161,7 +161,8 @@ TEXTS = {
     "as_an_example": "; for {year}, as an example, that makes {number} at {points}",
     "ask_with_epoch": "Ask again {with_the_date}.",
     "with_the_date": "with that date as a year with decimals, as in epoch=2026.99",
-    "route_needs_date": "{route} depends on the date the coordinates in {moving} hold for, as a rule the date of the measurement, and none was given: ask again {with_the_date}.",
+    "route_needs_date": "{route} depends on the date the coordinates{of} hold for, as a rule the date of the measurement, and none was given: ask again {with_the_date}.",
+    "rates_between": "PROJ lists neither system as one in which coordinates move with the ground, but it applies yearly rates between them.",
     "the_way_above": "The way above",
     "the_pair_without_heights": "The pair without heights",
     "the_missing_one": "The operation with the missing {grids}",
@@ -886,7 +887,8 @@ class _Unsettled(Exception):
 class _Asker:
     """One question: the two systems, the points, and what pyproj said so far. `parts` are the two horizontal parts, the systems themselves
     where they have no heights; with `heights` the systems have two different kinds of height, and a point has three numbers. `epoch` is the date the
-    coordinates hold for, None also where it was given and neither system moves: then it is not handed to pyproj. `when` is a date in any case where one moves."""
+    coordinates hold for, None if none was given; `when` is a date in any case. `moving` are the systems whose coordinates move with the ground. The date can count
+    where there is none as well: PROJ can go from one still system to the other through an ITRF, and without a date it takes each step at its own reference date."""
 
     def __init__(self, source, target, xy, parts=None, heights=False, names=("source_crs", "target_crs"), epoch=None):
         self.source, self.target, self.xy, self.parts, self.heights, self.names = source, target, xy, parts or (source, target), heights, names
@@ -896,8 +898,7 @@ class _Asker:
         self.lon, self.lat = self._degrees()
         self.many, self.three = len(xy) > 1, xy.shape[1] == 3          # how the points were given, for an example in Python
         self.moving = tuple(crs for crs in self.parts if _moves(crs))
-        self.asked, self.epoch = epoch, epoch if self.moving else None
-        self.when = TRY if self.moving and epoch is None else self.epoch
+        self.epoch, self.when = epoch, TRY if epoch is None else epoch
 
     def _related(self):
         """The entry of RELATED for this pair, with the side it stands in for; None if there is none."""
@@ -1043,9 +1044,9 @@ class _Asker:
 
         It counts where the results with the date and without it differ by more than SAME_M, or those with it and with a date some years earlier:
         the date asked with can be the very one the operation counts from. Where none was asked with, a date is tried."""
-        if not self.moving or not len(idx):
-            return _ByDate(np.zeros(len(idx), dtype=bool), np.zeros(len(idx)), np.zeros(len(idx)))
-        self.ruler = self.ruler or _Ruler(self)
+        no_part = _ByDate(np.zeros(len(idx), dtype=bool), np.zeros(len(idx)), np.zeros(len(idx)))
+        if not len(idx):
+            return no_part
 
         def route(epoch):
             at = self.start(idx, side)[:2 if flat else 3]
@@ -1053,6 +1054,9 @@ class _Asker:
                 at = _run(t, list(at), epoch)
             return np.array(at, dtype=float).T
         without, dated, earlier = (route(epoch) for epoch in (None, self.when, self.when - EARLIER))
+        if all(np.array_equal(without, other, equal_nan=True) for other in (dated, earlier)):        # no yearly rates in it: the same to the last bit
+            return no_part
+        self.ruler = self.ruler or _Ruler(self)
         far, metres, up = self.ruler.moved(without, dated, side)
         return _ByDate(far | self.ruler.moved(dated, earlier, side)[0], metres, up)
 
@@ -1698,7 +1702,7 @@ def check(source_crs, target_crs, points, tolerance=None, epoch=None) -> CheckRe
     if heights == TWO_KINDS and _ends_the_process(systems, parts):
         return nothing(TEXTS["not_asked"])
     if heights not in (None, TWO_KINDS):                     # the answer is that for the two horizontal parts, wherever pyproj puts the points in the same place
-        same, hundred = _itself(systems, parts, xy[asked], epoch if any(map(_moves, systems)) else None)
+        same, hundred = _itself(systems, parts, xy[asked], epoch)
         if same:
             pair, names = parts, tuple(name if _height_system(crs) is None else f"CRS({name}).to_2d()" for name, crs in zip(names, systems))
     source, target = pair
@@ -1904,7 +1908,7 @@ def _groups(asker, default, unsettled, network) -> list:
             ways = _find_way(asker, idx, wanted)
             if (op.ballpark or op.hands_on) and wanted is not None and any(w is None for _, w in ways):        # not that one: then any that passes
                 ways = _find_way(asker, idx, None)
-            if asker.when != asker.epoch:                    # none was found without a date: one can need it
+            if asker.moving and asker.epoch is None:         # none was found without a date: one can need it
                 ways = [w for part, way in ways for w in ([(part, way)] if way is not None else _find_way(asker, part, None if op.ballpark or op.hands_on else wanted, asker.when))]
         for part, way, way_does in _ways_by_date(asker, ways):
             advice, sentences = _message(asker, op, v, outside, part, way, network)
@@ -1932,7 +1936,7 @@ def _groups(asker, default, unsettled, network) -> list:
 def _alternatives_by_date(asker, idx, verdicts) -> list:
     """For each of these points whether the date counts for the alternative of its verdict. One whose file is missing cannot be run: there the dates in its definition tell."""
     out = [False] * len(idx)
-    for c in {id(v.alternative): v.alternative for v in verdicts if v.alternative is not None and asker.moving}.values():
+    for c in {id(v.alternative): v.alternative for v in verdicts if v.alternative is not None}.values():
         at = [k for k, v in enumerate(verdicts) if v.alternative is c]
         for k, counts in zip(at, [bool(c.op.dates)] * len(at) if c.run is None or c.op.missing else asker.by_date(((c.run, None),), idx[at], c.side).counts.tolist()):
             out[k] = counts
@@ -1954,16 +1958,15 @@ def _ask_for_the_date(asker, instead, does, idx) -> list:
     """The sentences where the result of the operation in use depends on the date, and none was given."""
     T = TEXTS
     makes = _makes("as_an_example", does, idx, year=f"{asker.when:g}") if (does.metres > SAME_M).any() else ""
-    return [T["needs_date"].format(moving=_called_moving(asker)), _without_the_date("one", instead, makes), T["ask_with_epoch"].format(with_the_date=T["with_the_date"])]
+    of, why = _which_coordinates(asker)
+    return [T["needs_date"].format(of=of), *why, _without_the_date("a date" if why else "one", instead, makes), T["ask_with_epoch"].format(with_the_date=T["with_the_date"])]
 
 
 def _on_the_date(asker, idx, instead, does, v, way, way_does, route) -> tuple:
     """The sentences on the date for a group that has an operation, and whether the date counts for one of the two routes that are compared. `instead` and `does`
     are about the operation in use: what pyproj takes without the date, None where it plays no part, and what that makes. Of the other routes the message
     names, the way, the pair without heights and the alternative, the first for which it counts gets a sentence."""
-    T, given = TEXTS, None if asker.asked is None else f"{asker.asked:.10g}"
-    if not asker.moving and given is None:
-        return [], False
+    T, given = TEXTS, None if asker.epoch is None else f"{asker.epoch:.10g}"
     others, alt = [], v.alternative
     if way is not None:
         others.append((T["the_way_above"], way.runs, dict(), way_does, route.to is way.to))
@@ -1977,10 +1980,10 @@ def _on_the_date(asker, idx, instead, does, v, way, way_does, route) -> tuple:
         seen = seen or asker.by_date(runs, idx, **how)
         if seen.counts.any():
             other, counts = other or (called, runs, how, seen), counts or compared
-    lost = T["the_missing_one"].format(grids="grids" if len(alt.op.missing) > 1 else "grid") if asker.moving and alt is not None and alt.op.missing and alt.op.dates else None
+    lost = T["the_missing_one"].format(grids="grids" if len(alt.op.missing) > 1 else "grid") if alt is not None and alt.op.missing and alt.op.dates else None
     if given is None:
-        route = other[0] if other else lost
-        return [T["route_needs_date"].format(route=route, moving=_called_moving(asker), with_the_date=T["with_the_date"])] if route else [], counts
+        route, (of, why) = other[0] if other else lost, _which_coordinates(asker)
+        return [T["route_needs_date"].format(route=route, of=of, with_the_date=T["with_the_date"]), *why] if route else [], counts
 
     x = "x, y, z" if asker.three else "x, y"
     say, s = dict(epoch=given, points=_these(idx), example=f"{x}, t = transformer.transform({x}, tt={f'[{given}] * len(x)' if asker.many else given})"), []
@@ -2009,13 +2012,19 @@ def _called_moving(asker) -> str:
     return " and ".join(dict.fromkeys(map(_datum_called, asker.moving)))
 
 
+def _which_coordinates(asker) -> tuple:
+    """For a sentence that asks for the date: the system or the two whose coordinates move with the ground, and nothing more; or where neither does the sentence that says why."""
+    return (f" in {_called_moving(asker)}", []) if asker.moving else ("", [TEXTS["rates_between"]])
+
+
 def _without_the_date(one, instead, makes) -> str:
     """What pyproj does without a date, and what that makes."""
-    name, dates = instead
+    name, dates = instead[0], [f"{d:.10g}" for d in instead[1]]
     if name == ():
         return TEXTS["without_nothing"].format(one=one)
     key = "without_another" if name else "without_references" if len(dates) > 1 else "without_reference"
-    return TEXTS[key].format(one=one, op=name, dates=" and ".join(f"{d:.10g}" for d in dates), makes=makes)
+    listed = f"{', '.join(dates[:-1])} and {dates[-1]}" if len(dates) > 1 else "".join(dates)
+    return TEXTS[key].format(one=one, op=name, dates=listed, makes=makes)
 
 
 def _makes(text, does, idx, **more) -> str:
@@ -2296,7 +2305,7 @@ def _way_against(g, tolerance, short="") -> list:
 
 def _needs_the_date(g, route="") -> bool:
     """Whether the message of a group asks for the date, for the route it begins that sentence with if one is named."""
-    return route + TEXTS["route_needs_date"].split("{moving}")[0].split("{route}")[1] in g.message
+    return route + TEXTS["route_needs_date"].split("{of}")[0].split("{route}")[1] in g.message
 
 
 def _more(op: CheckOperation, tolerance) -> bool:

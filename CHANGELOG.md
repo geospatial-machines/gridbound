@@ -25,13 +25,14 @@ r.groups[0].message  # how to give pyproj the same date, and that it makes 0.284
 
 - **0.4.1 and 0.5.0,** from EPSG:9990 to EPSG:3812 in Brussels: "the operation in use is stated at 0.1 m, which is within it". With the date of a measurement of 2027 pyproj gives another place, 0.285 m away.
 - **0.3.0 to 0.5.0,** from EPSG:9000 to EPSG:3006 in Sweden: the position "beyond" the tolerance, and "within" it once the file that `check` names was fetched. pyproj still gave the same coordinates, 0.894 m from those it gives with a date of 2027.
+- **0.3.0 to 0.5.0,** between two systems that do not move. PROJ goes from one to the other through an ITRF for some of them, and without a date it takes each step at its own reference date. From EPSG:6318 to EPSG:8246, NAD83(2011) to NAD83(CSRS)v4, at 68° W, 46.5° N, the position was "beyond" the tolerance, 0.237 m from the way that `check` names. With a date of 2027 in both steps of that way it is 0.058 m.
 
 **Two more repairs:**
 
 - **A route without a grid is itself only as good as it is stated.** From 0.3.0 to 0.5.0 the position from EPSG:9990 to EPSG:4674 in Brasília was "within" 0.2 m, because two routes lie 0 mm apart, while the one compared with is stated at 3.01 m. That accuracy is now added to the allowance before the verdict on the position, and the message says so. This can turn "within" or "beyond" into "not shown" between any two systems, where the number was computed without a grid.
 - **New Zealand:** `check` named `pyproj sync --file nz_linz_nzgd2000-20180701.json`. That file refers to 32 others, and PROJ does not use it without them. The command is now `pyproj sync --file nz_linz_nzgd2000`, which fetches them all.
 
-Between two systems that do not move, every other answer without a date is word for word that of 0.5.0, with `epoch` as one more field.
+Between two systems that do not move, and where the date plays no part, every other answer without a date is word for word that of 0.5.0, with `epoch` as one more field.
 
 **For the tests** `tools/fetch_grids.py` fetches one file more, 0.7 MB.
 

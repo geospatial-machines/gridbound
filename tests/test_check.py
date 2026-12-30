@@ -87,12 +87,12 @@ def one(source, target, lon, lat):
     return r.groups[0]
 
 
-def run_way(group, x, y):
-    """The way a group suggests, run as it is written: where it leads, and the operations it used."""
+def run_way(group, x, y, **date):
+    """The way a group suggests, run as it is written, with `tt` if a date is given: where it leads, and the operations it used."""
     ops = []
     for code in group.way:
         t = eval(code, {"Transformer": Transformer, "AreaOfInterest": AreaOfInterest})
-        x, y = t.transform(x, y)
+        x, y = t.transform(x, y, **date)[:2]
         try:
             ops.append(t.get_last_used_operation())
         except pyproj.exceptions.ProjError:                   # a step that does nothing to the coordinates: pyproj does not call PROJ
@@ -1044,14 +1044,15 @@ def test_a_ballpark_operation_against_a_way_without_a_grid(only_grids):
 
 
 def test_a_ballpark_operation_against_a_way_with_a_grid_that_is_here(only_grids):
-    """NAD83(CSRS)v4 to NAD27 in British Columbia. The grid for the pair is missing; the way goes through another one, which is here."""
+    """NAD83(CSRS)v4 to NAD27 in British Columbia. The grid for the pair is missing; the way goes through another one, which is here, and through ITRF2000: it has a number only with a date."""
     only_grids(CANADA)
-    r = check(8246, 4267, [(-122.0, 54.0), (-122.0, 54.01)])
+    asks, r = (check(8246, 4267, [(-122.0, 54.0), (-122.0, 54.01)], epoch=epoch) for epoch in (None, 2027))
     g = r.groups[0]
+    assert asks.groups[0].way_gives == g.way_gives and asks.groups[0].kind is None and asks.position_difference_m == (None, None)
     assert g.ballpark and len(g.way) == 2 and g.kind == "computed with the grid" and [f.name for f in g.relative_to.grids] == [CANADA] == [f.name for f in g.way_gives.grids]
     (a, b), out = [(-122.0, 54.0), (-122.0, 54.01)], []
     for p in (a, b):
-        q = run_way(g, *p)[0]
+        q = run_way(g, *p, tt=2027)[0]
         out.append(Geod("+ellps=clrk66").inv(*p, *q)[2])         # ballpark: longitude and latitude stay as they are
     assert r.position_difference_m == tuple(pytest.approx(v, abs=2e-6) for v in out) and 50 < out[0] < 150
 

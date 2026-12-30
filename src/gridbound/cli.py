@@ -94,7 +94,7 @@ def main(argv=None) -> int:
     p.add_argument("--heights", action="store_true", help="every point has a height, in the unit of the source system: the coordinates are x y height x y height ...")
     p.add_argument("--tolerance", type=float, help="in metres: also say whether the differences are within this, beyond it, or neither shown")
     p.add_argument("--epoch", type=float, help="the date the coordinates hold for, as a rule that of the measurement: one for all points, a year with decimals, as in 2026.99. "
-                   "It counts where a system moves with the ground, such as an ITRF")
+                   "It counts where a system moves with the ground, such as an ITRF, and between some that do not")
     p.add_argument("--json", action="store_true", help="print the result as JSON")
     for name, text in (("bound", "the bound for the distance (or direction) between two points"), ("area", "the bound for the area of a polygon")):
         p = sub.add_parser(name, help=text)

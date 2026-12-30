@@ -266,6 +266,8 @@ It counts where the results with the date and without it differ by more than 1 m
 
 **Which systems move** is read from PROJ's database, by the name of the datum. The text of a system does not always say it: a `.prj`, WKT1 and WKT2:2015 leave it out, and PROJ applies the yearly rates all the same.
 
+**Between two systems that do not move** the date can count too. PROJ goes from one to the other through an ITRF for some of them, and without a date it takes each step at its own reference date. From NAD83(CSRS)v8 to GR96(2021), in Greenland, that makes 0.29 m for a measurement of 2027 (EPSG:10414 and 10959, with PROJ 9.8.1). `check` asks for the date there as well. Most pairs have no yearly rates between them, and there the date plays no part.
+
 **New Zealand and the Nordic countries** have files for how the ground moves within the country. That of New Zealand refers to 32 others. `pyproj sync --file` with its whole name fetches that one alone, and PROJ cannot use it then; `pyproj sync --file nz_linz_nzgd2000` fetches them all, 5 MB. It holds from 1900 to 2050. For a later date PROJ takes a ballpark operation, and `check` says that the date plays no part in it.
 
 ## The rounding of areas

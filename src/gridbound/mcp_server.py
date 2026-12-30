@@ -126,14 +126,20 @@ def check_transformation(source_crs: str | int, target_crs: str | int, points: l
 
 def _said_once(d: dict, leave_out=()) -> None:
     """Takes out of an answer of check what stands in it elsewhere, what is null in an operation or a grid file, and the fields
-    of an operation named in `leave_out`; with those also the address of a grid file that is here, or that the message has."""
+    of an operation named in `leave_out`; with those also the address of a grid file that is here, or that the message has, a height
+    of null, and what `relative_to` repeats of the operation it refers to."""
     for k in ("position_reason", "distance_reason"):
         first = {}
         d[k] = [why if why is None or first.setdefault(why, i) == i else f"as at {first[why]}" for i, why in enumerate(d[k])] if any(d[k]) else []
     for g in d["groups"]:
         alt, gives, other = g["alternative"], g["way_gives"], g["relative_to"]
-        if other:
-            other["operation"] = next((f"as {name}" for name, op in (("alternative", alt), ("way_gives", gives)) if op and op["name"] == other["operation"]), other["operation"])
+        if leave_out and g.get("height") is None:
+            g.pop("height", None)
+        for name, op in (("alternative", alt), ("way_gives", gives)):
+            if other and op and op["name"] == other["operation"]:
+                other["operation"] = f"as {name}"
+                for field in [f for f in ("accuracy_m", "grids") if leave_out and other[f] == op[f]]:
+                    del other[field]
         if gives and gives == alt:
             g["way_gives"] = "as alternative"
         for entry, fields in [(op, ("source_crs", "target_crs", *leave_out)) for op in (g["operation"], alt, gives) if op] + [(f, ("sha256", "url")) for f in (other or {}).get("grids", ())]:

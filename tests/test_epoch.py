@@ -4,6 +4,7 @@ The table ROWS was written down before the code, from a separate look at pyproj 
 tests fetch. The rest are cases for one rule each. No figure here is a measurement on the ground: each says how far two results of pyproj lie apart."""
 import json
 import re
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -52,9 +53,9 @@ def metres(text) -> tuple:
 
 def said(message) -> tuple:
     """What a message says of the date: the route it counts for, what pyproj takes without one, and the metres that makes."""
-    if "The way above depends on the date the coordinates in " in message:
+    if "The way above depends on the date the coordinates " in message:
         return "way", None, None
-    m = re.search(r"Without (?:one|it) pyproj takes (?:another operation, (.+?)|the reference dates? of (?:the operation|its steps), (.+?)), and gives no warning; "
+    m = re.search(r"Without (?:one|it|a date) pyproj takes (?:another operation, (.+?)|the reference dates? of (?:the operation|its steps), (.+?)), and gives no warning; "
                   r"(?:for 2025, as an example, )?that makes (.+?) at th(?:is|ese) points?", message)
     if not m:
         return None, None, None
@@ -152,17 +153,64 @@ def test_a_system_moves_by_the_name_of_its_datum(only_grids):
     assert not _check._moves(own) and check(own, 3812, BRUSSELS).groups[0].advice != "ask_with_epoch"             # a name PROJ does not know
 
 
-def test_between_systems_that_do_not_move_pyproj_gets_no_date(only_grids, monkeypatch):
+def test_without_yearly_rates_a_date_changes_nothing(only_grids):
+    """Between two systems that do not move, with a grid, without one, and by a ballpark operation with a way around it: one sentence more, and the rest is the same."""
     only_grids(BE)
-    dates, real = set(), _check._run
-    monkeypatch.setattr(_check, "_run", lambda t, columns, epoch=None: (dates.add(epoch), real(t, columns, epoch))[1])
-    for pair, point in (((31370, 3812), (152287, 176569)), ((4258, 31370), BRUSSELS)):
-        plain, dated = check(*pair, point, 0.2), check(*pair, point, 0.2, epoch=2027)
-        assert dates == {None} and plain.epoch is None and dated.epoch == 2027
-        assert dated.groups[0].message.replace(" The date, 2027, plays no part here.", "") == plain.groups[0].message != dated.groups[0].message
+    for pair, points in (((31370, 3812), (152287, 176569)), ((4258, 31370), [BRUSSELS, (4.4, 50.9)]), ((4275, 4171), (2.35, 48.85)), ((4267, 4617), (-75.7, 45.4)), ((4230, 4326), (2.35, 48.85))):
+        plain, dated = check(*pair, points, 0.2), check(*pair, points, 0.2, epoch=2027)
+        assert plain.epoch is None and dated.epoch == 2027 and len(plain.groups) == len(dated.groups)
         assert {k: v for k, v in dated.as_dict().items() if k not in ("epoch", "groups")} == {k: v for k, v in plain.as_dict().items() if k not in ("epoch", "groups")}
-    check(9990, 3812, BRUSSELS, epoch=2027)
-    assert 2027 in dates
+        for g, h in zip(plain.groups, dated.groups):
+            assert re.sub(r" The date, 2027, plays no part here\.( EPSG:4326 stands for all realisations of [^.]*\.)?", "", h.message) == g.message != h.message
+            assert replace(h, message="") == replace(g, message="")
+
+
+# source, target, point, files; without a date and with 2027: status and advice; what pyproj takes where it gets none; the name of a system that this PROJ does list as a moving one
+BETWEEN = "PROJ lists neither system as one in which coordinates move with the ground, but it applies yearly rates between them."
+STILL = {
+    "through an ITRF": (9067, 9069, BRUSSELS, (), ASK, NONE, "2000 and 2010", None) if BEFORE_9_8 else (10414, 10959, (-50, 65), (), ASK, NONE, "2010 and 2021.6164", None),
+    "and back": (10571, 9063, (10.95, 59), (), ASK, NONE, "1989 and 2015", None if BEFORE_9_8 else "ETRF2020 and ETRF93"),
+    "by a file with velocities": (9069, 4619, SWEDEN, (NKG,), ASK, ("grid_used", "none"), "other", None if BEFORE_9_8 else "ETRF2014"),
+}
+
+
+@pytest.mark.parametrize("name", STILL)
+def test_yearly_rates_between_two_systems_that_do_not_move(name, only_grids):
+    """PROJ can go from one to the other through an ITRF. Without a date it takes each step at its own reference date, and the result lies elsewhere than for any date."""
+    source, target, point, files, *want, takes, listed = STILL[name]
+    only_grids(*files)
+    assert [_check._moves(CRS.from_epsg(c)) for c in (source, target)] == [bool(listed)] * 2 if name != "by a file with velocities" else not _check._moves(CRS.from_epsg(target))
+    for epoch, (status, advice) in zip((None, 2027), want):
+        r, g = one(source, target, point, epoch, 0.2)
+        assert (r.status, g.advice) == (status, advice) and r.position_difference_m == (None,)
+        assert said(g.message) == ("result", takes, pytest.approx(by_pyproj(source, target, [point], epoch or 2025), abs=0.0006)) and said(g.message)[2][0] > 0.05
+        if epoch is None:
+            assert g.operation is None and "stated" not in g.message
+            assert (f" the coordinates in {listed} hold for, " if listed else " the coordinates hold for, ") in g.message
+            assert (f", and none was given. {BETWEEN} Without a date pyproj takes " in g.message) != bool(listed) and (BETWEEN in g.message) != bool(listed)
+    d = ms.check_transformation(source, target, [list(point)] * 2, tolerance=0.05)
+    assert len(json.dumps(d, indent=2)) < 4000 and d["groups"][0]["message"] and not FORBIDDEN.search(json.dumps(d))
+
+
+def test_the_way_between_two_systems_that_do_not_move(only_grids):
+    """From NAD83(2011) to NAD83(CSRS)v4 the way around the ballpark operation goes through ITRF96. Without a date it was 0.237 m from the operation in use, with one it is 0.058 m."""
+    only_grids()
+    point = (-68, 46.5)
+    r, g = one(6318, 8246, point, tolerance=0.2)
+    assert (r.status, g.advice, r.position_verdict) == ("grid_missing", "avoid_ballpark", "not shown") and r.position_difference_m == (None,) and "The way above is stated at" not in g.message
+    assert (" The way above depends on the date the coordinates hold for, as a rule the date of the measurement, and none was given: ask again with that date as a year with decimals, "
+            f"as in epoch=2026.99. {BETWEEN} ") in g.message and r.position_reason == (_check.TEXTS["none_needs_date"],)
+    r, g = one(6318, 8246, point, 2027, 0.2)
+    first, second = (eval(code, {"Transformer": Transformer}) for code in g.way)
+    direct, places = Transformer.from_crs(6318, 8246, always_xy=True).transform(*point), []
+    for date in ({}, dict(tt=2027)):
+        x, y, *t = first.transform(*point, **date)
+        places.append(second.transform(x, y, **date)[:2])
+    apart = [Geod(ellps="GRS80").inv(*p, *q)[2] for p, q in ((direct, places[0]), (direct, places[1]), places)]
+    assert apart == pytest.approx([0.237, 0.058, 0.220], abs=0.0006)              # the first two stand in the change log
+    assert r.position_difference_m == (pytest.approx(apart[1], abs=1e-5),) and r.position_verdict == "within" and said(g.message) == ("way", "1997, 2010 and 2015", (pytest.approx(apart[2], abs=0.0006),))
+    d = ms.check_transformation(6318, 8246, [[point[0] + 1e-7 * k, point[1]] for k in range(1200)], tolerance=0.05, epoch=2026.99)          # one of the longest answers there is
+    assert len(d["groups"]) == 1 and len(json.dumps(d, indent=2)) < 4000 and d["groups"][0]["relative_to"] == {"operation": "as way_gives"}
 
 
 def test_the_date_can_be_the_reference_date(only_grids):
@@ -344,6 +392,8 @@ def test_the_examples_in_the_documents(only_grids, capsys):
     assert "/docs/USE.md#the-date-of-the-measurement" in readme[:readme.index("distance_bound")]
     exec(section(changes, "## 0.6.0").split("```python\n")[1].split("```")[0], names)
     assert names["r"].groups[0].message == r.groups[0].message and " that makes 0.284 m at this point." in r.groups[0].message
+    if not BEFORE_9_8:                                       # GR96(2021) is not in the database of PROJ 9.5.1
+        assert by_pyproj(10414, 10959, [(-50, 65)], 2027) == pytest.approx([0.29], abs=0.005) and "that makes 0.29 m for a measurement of 2027 (EPSG:10414 and 10959, " in part
     points = dict(zip(("Brussels", "Sydney", "Perth"), (said(check(9990 if a == 3812 else 9000, a, p).groups[0].message)[2][0] / years for a, p, years in ((3812, BRUSSELS, 10), (7844, SYDNEY_AND_PERTH[0], 5), (7844, SYDNEY_AND_PERTH[1], 5)))))
     assert points["Brussels"] == pytest.approx(0.024, abs=0.0005) and 0.055 < points["Sydney"] < points["Perth"] < 0.075          # "2.4 cm a year in Brussels, and 6 to 7 cm in Perth and Sydney"
 
