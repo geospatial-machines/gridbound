@@ -147,9 +147,14 @@ A result without a bound comes back with `bound: null` and its `reason`, and the
 
 ## Where the tests have run
 
-**Version 0.6.0,** with the grids, on Linux, x86-64 (Ubuntu on WSL2): 494 passed and 2 skipped with Python 3.12, 3.13 and 3.15 (PROJ 9.8.1), 493 and 2 with 3.10 and 3.11 (PROJ 9.5.1). One skipped test needs a block table that does not exist, the other GeoPandas.
+**Version 0.6.0,** with the grids, on GitHub:
 
-**0.5.0,** with the same tables, also ran on macOS (Apple silicon) and, on GitHub, on Windows.
+- **Linux, x86-64:** Python 3.10 to 3.15; 496 passed, 1 skipped
+- **Windows, x86-64:** Python 3.13; 493 passed, 4 skipped
+
+With 3.10 and 3.11 (PROJ 9.5.1, not 9.8.1) 495 passed. One skipped test needs a block table that does not exist; three check a tool for macOS and Linux.
+
+**0.5.0,** with the same tables, also ran on macOS (Apple silicon). 0.6.0 did not.
 
 ## Related work
 

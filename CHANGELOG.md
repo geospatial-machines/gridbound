@@ -4,7 +4,7 @@ The versions before 0.2.0 were not published. They are listed because the docume
 
 ## 0.6.0
 
-Not published yet.
+Version of 30 December 2026.
 
 **`check` asks for the date of the measurement.** Coordinates in an ITRF, as PPP and Galileo HAS give them, move with the ground, a few centimetres a year. PROJ applies the yearly rates only when it gets a date: `transform(x, y, tt=2026.99)`. Without one pyproj takes the reference date of the operation, or another operation altogether, and gives no warning. `check` did not say so either. In Brussels, from ITRF2020 to Lambert 2008:
 
